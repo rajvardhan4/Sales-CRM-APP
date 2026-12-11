@@ -1,5 +1,7 @@
 package com.salespipeline.dialer.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -25,19 +27,23 @@ suspend fun <T> attempt(work: () -> T): Pair<T?, String?> = withContext(Dispatch
     }
 }
 
+/** What was shown last, so a page that is opened again is there at once while the new data loads. In memory only; emptied at sign-out. */
+object Cache { val pages = java.util.concurrent.ConcurrentHashMap<Any, Any>() }
+
 class Loaded<T>(val data: T?, val error: String?, val loading: Boolean, val reload: () -> Unit)
 
 /** Loads something from the CRM. [refresh] loads again but keeps the old data on the screen; a new [key] starts empty. */
 @Composable
-fun <T> load(key: Any?, refresh: Any? = null, work: () -> T): Loaded<T> {
+fun <T : Any> load(key: Any, refresh: Any? = null, work: () -> T): Loaded<T> {
     var again by remember { mutableIntStateOf(0) }
-    var data by remember(key) { mutableStateOf<T?>(null) }
+    @Suppress("UNCHECKED_CAST")
+    var data by remember(key) { mutableStateOf(Cache.pages[key] as T?) }
     var error by remember(key) { mutableStateOf<String?>(null) }
     var loading by remember(key) { mutableStateOf(true) }
     LaunchedEffect(key, refresh, again) {
         loading = true
         val (d, e) = attempt(work)
-        if (d != null) data = d
+        if (d != null) { data = d; Cache.pages[key] = d }
         error = e; loading = false
     }
     return Loaded(data, error, loading) { again++ }
@@ -87,3 +93,51 @@ fun scoreWord(l: Lead) = "${l.scoreLabel.replaceFirstChar(Char::uppercase)} ${l.
 fun followUpWords(ms: Long): Pair<String, Tone> = if (Times.isPast(ms)) "Due: ${Times.show(ms)}" to Tone.BAD else "Follow-up: ${Times.show(ms)}" to Tone.INFO
 
 fun verdictTone(v: String?) = when (v) { "hot" -> Tone.BAD; "follow_up" -> Tone.WARN; null -> Tone.INFO; else -> Tone.PLAIN }
+
+// ---- forms ----
+
+/** Runs things the user started: one at a time, with a short message about how it went. */
+class Act(private val scope: kotlinx.coroutines.CoroutineScope, private val context: android.content.Context) {
+    var busy by mutableStateOf(false)
+    fun say(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+    fun <T> run(done: String?, work: () -> T, then: (T) -> Unit = {}) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val (r, e) = attempt(work)
+            busy = false
+            if (e != null) say(e) else { if (done != null) say(done); @Suppress("UNCHECKED_CAST") then(r as T) }
+        }
+    }
+}
+
+@Composable
+fun rememberAct(): Act { val s = rememberCoroutineScope(); val c = androidx.compose.ui.platform.LocalContext.current.applicationContext; return remember { Act(s, c) } }
+
+@Composable
+fun Field(label: String, value: String, modifier: Modifier = Modifier, hint: String? = null, secret: Boolean = false, type: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text, lines: Int = 1, onChange: (String) -> Unit) {
+    var show by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value, onChange, modifier.fillMaxWidth(), label = { Text(label) }, placeholder = hint?.let { { Text(it) } }, singleLine = lines == 1, minLines = lines, shape = RoundedCornerShape(14.dp),
+        visualTransformation = if (secret && !show) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = if (secret) androidx.compose.ui.text.input.KeyboardType.Password else type),
+        trailingIcon = if (secret) ({ TextButton({ show = !show }) { Text(if (show) "Hide" else "Show") } }) else null,
+        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
+    )
+}
+
+@Composable
+fun SwitchRow(title: String, on: Boolean, text: String? = null, onChange: (Boolean) -> Unit) = Row2(title, text, Modifier.clickable { onChange(!on) }) { Switch(on, onChange) }
+
+/** A row that opens a list of choices. */
+@Composable
+fun <K> SelectRow(title: String, options: List<Pair<K, String>>, chosen: K, onChoose: (K) -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    Row2(title, onClick = { open = true }) { Text(options.firstOrNull { it.first == chosen }?.second ?: "Choose", Modifier.widthIn(max = 190.dp), fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    DropdownMenu(open, { open = false }) { options.forEach { (k, label) -> DropdownMenuItem({ Text(label) }, { open = false; onChoose(k) }) } }
+}
+
+@Composable
+fun Confirm(title: String, text: String, button: String, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
+    onClose, { TextButton({ onClose(); onYes() }) { Text(button, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton(onClose) { Text("Cancel") } }, title = { Text(title) }, text = { Text(text) },
+)

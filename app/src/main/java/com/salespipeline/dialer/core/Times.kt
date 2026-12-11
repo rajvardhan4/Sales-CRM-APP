@@ -35,6 +35,7 @@ object Times {
     fun followUps(now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): List<Pair<String, Long>> {
         val t = Instant.ofEpochMilli(now).atZone(zone)
         fun morning(days: Long) = ZonedDateTime.of(t.toLocalDate().plusDays(days), LocalTime.of(11, 0), zone).toInstant().toEpochMilli()
-        return listOf("In 2 hours" to now + 2 * 3_600_000L, "Tomorrow" to morning(1), "In 3 days" to morning(3), "Next week" to morning(7))
+        val evening = ZonedDateTime.of(t.toLocalDate(), LocalTime.of(18, 0), zone).toInstant().toEpochMilli()
+        return listOfNotNull("In 2 hours" to now + 2 * 3_600_000L, ("This evening" to evening).takeIf { now < evening }, "Tomorrow" to morning(1), "In 3 days" to morning(3), "Next week" to morning(7))
     }
 }

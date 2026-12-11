@@ -21,8 +21,8 @@ android {
         applicationId = "com.salespipeline.dialer"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0"
+        versionCode = 4
+        versionName = "2.0"
         // Not a secret, but not for the public repository either: crmUrl=https://... in C:/Android/keys/app.properties.
         buildConfigField("String", "CRM_URL", "\"${app.getProperty("crmUrl", "")}\"")
         buildConfigField("boolean", "LOCAL_HTTP", "false")
@@ -37,14 +37,18 @@ android {
     }
     buildTypes {
         release {
-            // No shrinking: the recorder is started by class name from the phone's shell.
-            isMinifyEnabled = false
+            // Smaller and faster. proguard-rules.pro keeps the recorder, which is started by class name from the phone's shell.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             signingConfig = signingConfigs.findByName("release")
         }
         // Same as release, but may talk to a CRM on this PC from the emulator (http://10.0.2.2). Never hand this one out.
         create("local") {
             initWith(getByName("release"))
             applicationIdSuffix = ".local"
+            ndk { abiFilters += "x86_64" }
             buildConfigField("boolean", "LOCAL_HTTP", "true")
             buildConfigField("String", "CRM_URL", "\"http://10.0.2.2:3100\"")
             matchingFallbacks += "release"

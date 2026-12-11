@@ -52,7 +52,7 @@ fun CallEntry.crmWords(step: Step, sending: Boolean): Pair<String, Tone> = when 
 }
 
 @Composable
-fun CallsScreen(calls: List<CallEntry>, step: (CallEntry) -> Step, sending: Long, onOpen: (Long) -> Unit, onDial: () -> Unit) = Page("Calls") {
+fun CallsScreen(calls: List<CallEntry>, step: (CallEntry) -> Step, sending: Long, onOpen: (Long) -> Unit, onBack: () -> Unit, onDial: () -> Unit) = Page("Calls on this phone", onBack) {
     if (calls.isEmpty()) {
         Banner("No calls yet", "Calls you make with this app appear here, with their way into the CRM.", Tone.PLAIN)
         MainButton("Open dialer", icon = R.drawable.ic_dialpad, onClick = onDial)

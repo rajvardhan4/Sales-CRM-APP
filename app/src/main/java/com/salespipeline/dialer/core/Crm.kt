@@ -8,6 +8,7 @@ import java.time.Instant
 data class Choice(val key: String, val label: String)
 
 data class User(val id: Long, val name: String, val email: String, val role: String) {
+    val isAdmin: Boolean get() = role == "admin"
     val isManager: Boolean get() = role == "admin" || role == "manager"
     /** The server takes recordings only from managers and admins. */
     val canSendRecordings: Boolean get() = isManager
@@ -18,7 +19,7 @@ data class User(val id: Long, val name: String, val email: String, val role: Str
 
 data class Meta(
     val stages: List<Choice>, val outcomes: List<Choice>, val campaigns: List<Pair<Long, String>>, val users: List<Pair<Long, String>>,
-    val aiEnabled: Boolean,
+    val aiEnabled: Boolean, val hotFrom: Int = 70, val warmFrom: Int = 40, val origin: String = "",
 ) {
     fun stage(key: String?) = label(stages, key)
     fun outcome(key: String?) = label(outcomes, key)
@@ -35,7 +36,7 @@ data class Meta(
             o.list("outcomes") { Choice(it.getString("key"), it.getString("label")) },
             o.list("campaigns") { it.getLong("id") to it.getString("name") },
             o.list("users") { it.getLong("id") to it.getString("name") },
-            o.optBoolean("aiEnabled"),
+            o.optBoolean("aiEnabled"), o.optJSONObject("scoreLevels")?.optInt("hot") ?: 70, o.optJSONObject("scoreLevels")?.optInt("warm") ?: 40, o.text("appOrigin").orEmpty(),
         )
     }
 }
@@ -46,14 +47,14 @@ data class Lead(
     val calls: Int, val messages: Int, val lastContact: Long?, val lastOutcome: String?, val followUp: Long?, val leadDate: Long?,
     /** "followup" or "not_connected", only in the Due now list. */
     val dueGroup: String?,
-    val duplicate: Boolean = false,
+    val duplicate: Boolean = false, val adset: String? = null, val adCampaign: String? = null,
 ) {
     companion object {
         fun of(o: JSONObject) = Lead(
             o.getLong("id"), o.text("full_name") ?: "No name", o.text("phone"), o.text("email"), o.text("website"), o.text("company"), o.text("campaign_name"),
             o.text("platform"), o.text("ad_name"), o.text("form_name"), o.text("stage") ?: "new", o.number("owner_id"), o.text("owner_name"), o.optInt("score"), o.text("score_label") ?: "cold",
             o.optInt("call_count"), o.optInt("message_count"), o.time("last_contacted_at"), o.text("last_outcome"), o.time("next_followup_at"),
-            o.time("lead_created_at") ?: o.time("created_at"), o.text("due_group"), o.number("duplicate_of") != null,
+            o.time("lead_created_at") ?: o.time("created_at"), o.text("due_group"), o.number("duplicate_of") != null, o.text("adset_name"), o.text("source_campaign"),
         )
         fun page(o: JSONObject) = LeadList(o.list("leads", ::of), o.optInt("total"), o.optInt("due_total"))
     }
@@ -110,21 +111,23 @@ data class Recording(
     }
 }
 
-data class TeamRow(val name: String, val calls: Int, val messages: Int, val talked: Int, val interested: Int, val meetings: Int) {
-    companion object { fun of(o: JSONObject) = TeamRow(o.text("name") ?: "", o.optInt("calls"), o.optInt("messages"), o.optInt("connects"), o.optInt("interested"), o.optInt("meetings")) }
+data class TeamRow(val name: String, val calls: Int, val messages: Int, val talked: Int, val interested: Int, val meetings: Int, val leads: Int = 0) {
+    companion object { fun of(o: JSONObject) = TeamRow(o.text("name") ?: "", o.optInt("calls"), o.optInt("messages"), o.optInt("connects"), o.optInt("interested"), o.optInt("meetings"), o.optInt("leads_touched")) }
 }
 
-data class SourceRow(val name: String, val leads: Int, val hot: Int, val contacted: Int, val qualified: Int, val won: Int) {
-    companion object { fun of(o: JSONObject) = SourceRow(o.text("name") ?: "", o.optInt("leads"), o.optInt("hot"), o.optInt("contacted"), o.optInt("qualified"), o.optInt("won")) }
+data class SourceRow(val name: String, val leads: Int, val hot: Int, val contacted: Int, val qualified: Int, val won: Int, val score: Int = 0, val meetings: Int = 0, val junk: Int = 0) {
+    companion object { fun of(o: JSONObject) = SourceRow(o.text("name") ?: "", o.optInt("leads"), o.optInt("hot"), o.optInt("contacted"), o.optInt("qualified"), o.optInt("won"), o.number("avg_score")?.toInt() ?: 0, o.optInt("meetings"), o.optInt("junk")) }
 }
 
-data class Dashboard(val due: Int, val untouched: Int, val hot: Int, val total: Int, val today: List<TeamRow>, val next: List<Lead>, val hotLeads: List<Lead>, val stages: List<Pair<String, Int>>) {
+data class Dashboard(val due: Int, val untouched: Int, val hot: Int, val total: Int, val today: List<TeamRow>, val next: List<Lead>, val hotLeads: List<Lead>, val stages: List<Triple<String, String, Int>>,
+    val dueTotal: Int, val called: Int, val messaged: Int, val wonPct: String, val perDay: List<Int>, val ads: List<SourceRow>) {
     companion object {
         fun of(o: JSONObject): Dashboard {
             val s = o.optJSONObject("summary") ?: JSONObject()
             return Dashboard(
                 o.optInt("followupsTotal"), s.optInt("untouched"), s.optInt("hot_open"), s.optInt("total_leads"), o.list("today", TeamRow::of),
-                o.list("followups", Lead::of), o.list("hot", Lead::of), s.list("by_stage") { (it.text("label") ?: "") to it.optInt("count") },
+                o.list("followups", Lead::of), o.list("hot", Lead::of), s.list("by_stage") { Triple(it.getString("stage"), it.text("label") ?: "", it.optInt("count")) },
+                o.optInt("dueTotal"), s.optInt("called"), s.optInt("messaged"), s.optString("conversion_rate_pct", "0"), o.list("perDay") { it.optInt("leads") }, o.list("ads", SourceRow::of),
             )
         }
     }

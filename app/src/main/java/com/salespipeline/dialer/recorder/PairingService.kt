@@ -77,7 +77,7 @@ class PairingService : Service() {
 
     private fun finish(text: String) {
         stopForeground(STOP_FOREGROUND_REMOVE)
-        getSystemService(NotificationManager::class.java).notify(RESULT_ID, note("Sales Dialer", text, ongoing = false))
+        getSystemService(NotificationManager::class.java).notify(RESULT_ID, note("Sales Pipeline", text, ongoing = false))
         stopSelf()
     }
 

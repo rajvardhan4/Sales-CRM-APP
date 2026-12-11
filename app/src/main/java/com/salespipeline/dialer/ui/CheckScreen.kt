@@ -125,7 +125,7 @@ fun SetupScreen(state: RecorderState, waiting: Boolean, onBack: () -> Unit, onAb
     Group("Step 2: Wireless debugging", foot = "The phone must be on Wi-Fi. Find Wireless debugging in Developer options and turn it on. If asked, tick \"Always allow on this network\" and tap Allow. Then come back here.") {
         Row2("Open Developer options", onClick = onDeveloper)
     }
-    Group("Step 3: Enter the code", foot = "This opens Settings. Tap Wireless debugging → Pair device with pairing code. A 6-digit code appears. Keep that screen open: pull down the notifications and type the code into the Sales Dialer notification.") {
+    Group("Step 3: Enter the code", foot = "This opens Settings. Tap Wireless debugging → Pair device with pairing code. A 6-digit code appears. Keep that screen open: pull down the notifications and type the code into the Sales Pipeline notification.") {
         Row2(if (waiting) "Waiting for the code" else "Open Settings and wait for the code", if (waiting) "Tap to open Settings again" else null, onClick = onWait)
     }
     var open by remember { mutableStateOf(false) }

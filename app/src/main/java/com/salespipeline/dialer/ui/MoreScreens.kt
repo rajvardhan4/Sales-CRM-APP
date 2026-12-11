@@ -1,5 +1,11 @@
 package com.salespipeline.dialer.ui
 
+import com.salespipeline.dialer.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,26 +22,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
-
-@Composable
-fun MoreScreen(user: User, server: String, unsent: Int, version: String, aiEnabled: Boolean, onAsk: () -> Unit, onReports: () -> Unit, onCheck: () -> Unit, onLogout: () -> Unit) {
-    var sure by remember { mutableStateOf(false) }
-    Page("More") {
-        Group {
-            if (aiEnabled) { Row2("Ask AI", "Questions about leads and calls", onClick = onAsk); Line() }
-            Row2("Reports", "Calls and results", onClick = onReports)
-            Line(); Row2("Phone check", "Call recording on this phone", onClick = onCheck)
-        }
-        Group("You") { Row2(user.name, "${user.roleLabel} · ${user.email}"); Line(); Row2("CRM", server.substringAfter("://")); Line(); Row2("App version", version) }
-        if (!user.canSendRecordings) Banner("Recordings stay on this phone", "The CRM takes recordings only from managers and admins. Write the result after each call. To send recordings, ask your admin for the Manager role.", Tone.WARN)
-        SoftButton("Sign out", Modifier.fillMaxWidth(), danger = true) { sure = true }
-    }
-    if (sure) AlertDialog(
-        { sure = false }, { TextButton({ sure = false; onLogout() }) { Text("Sign out", color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ sure = false }) { Text("Cancel") } },
-        title = { Text("Sign out?") },
-        text = { Text(if (unsent > 0) "Calls not in the CRM yet: $unsent. They stay safe on this phone and continue when you sign in again." else "All calls of this phone are in the CRM.") },
-    )
-}
 
 /** The conversation lives only in memory: it is gone when the app is closed. */
 class AskModel(private val api: CrmApi, private val scope: CoroutineScope) {
@@ -59,60 +45,91 @@ class AskModel(private val api: CrmApi, private val scope: CoroutineScope) {
     }
 }
 
+private val QUESTIONS = listOf("Who should I call first today?", "Which leads are the most interested?", "How is the team doing today?", "Which ad brings the best leads?", "What do customers worry about most?")
+
 @Composable
-fun AskScreen(m: AskModel, onBack: () -> Unit, onLead: (Long) -> Unit) = Page("Ask AI", onBack) {
-    if (m.messages.isEmpty()) Group("Try one of these") {
-        listOf("Who should I call first today?", "Who did we talk to today?", "Which leads are the most interested?").forEachIndexed { i, q -> if (i > 0) Line(); Row2(q, onClick = { m.send(q) }) }
-    }
-    m.messages.forEach { (who, text) ->
-        if (who == "user") Text(text, Modifier.padding(start = 40.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primary).padding(14.dp, 10.dp), color = MaterialTheme.colorScheme.onPrimary, fontSize = 16.sp, lineHeight = 22.sp)
-        else Group { Answer.lines(text).forEach { l ->
-            when (l.kind) {
-                AnswerLine.Kind.TITLE -> Text(l.text, Modifier.padding(16.dp, 10.dp, 16.dp, 2.dp), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                AnswerLine.Kind.ROW -> if (l.leadId != null) Row2(l.text, onClick = { onLead(l.leadId) }) else Text("•  ${l.text}", Modifier.padding(16.dp, 5.dp), fontSize = 16.sp, lineHeight = 22.sp)
-                AnswerLine.Kind.DETAIL -> Text(l.text, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AnswerLine.Kind.TEXT -> Text(l.text, Modifier.padding(16.dp, 8.dp), fontSize = 16.sp, lineHeight = 22.sp)
+fun AskScreen(m: AskModel, onLead: (Long) -> Unit) = Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+    TopBar("Ask AI", subtitle = "Knows your leads and calls, changes nothing") { if (m.messages.isNotEmpty()) TextButton({ m.messages = emptyList() }, enabled = !m.busy) { Text("New chat") } }
+    val scroll = rememberScrollState()
+    LaunchedEffect(m.messages.size, m.busy) { scroll.animateScrollTo(scroll.maxValue) }
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (m.messages.isEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconTile(R.drawable.ic_ai, Color(0xFF6A5CFF), 64.dp)
+                Text("What do you want to know?", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
-        } }
+            Group { QUESTIONS.forEachIndexed { i, q -> if (i > 0) Line(); Row2(q, onClick = { m.send(q) }) } }
+        }
+        m.messages.forEach { (who, text) ->
+            if (who == "user") Box(Modifier.fillMaxWidth().padding(start = 48.dp), contentAlignment = Alignment.CenterEnd) {
+                Text(text, Modifier.clip(RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)).background(MaterialTheme.colorScheme.primary).padding(14.dp, 10.dp), color = MaterialTheme.colorScheme.onPrimary, fontSize = 16.sp, lineHeight = 22.sp)
+            } else Group {
+                Spacer(Modifier.height(6.dp))
+                remember(text) { Answer.lines(text) }.forEach { l ->
+                    when (l.kind) {
+                        AnswerLine.Kind.TITLE -> Text(l.text, Modifier.padding(16.dp, 8.dp, 16.dp, 2.dp), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        AnswerLine.Kind.ROW -> if (l.leadId != null) Row2(l.text, onClick = { onLead(l.leadId) }) else Text("•  ${l.text}", Modifier.padding(16.dp, 5.dp), fontSize = 16.sp, lineHeight = 22.sp)
+                        AnswerLine.Kind.DETAIL -> Text(l.text, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        AnswerLine.Kind.TEXT -> Text(l.text, Modifier.padding(16.dp, 6.dp), fontSize = 16.sp, lineHeight = 22.sp)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+        if (m.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Small("Looking in the CRM…") }
+        m.error?.let { Banner("No answer", it, Tone.BAD) }
+        Spacer(Modifier.height(4.dp))
     }
-    m.error?.let { Banner("No answer", it, Tone.BAD) }
-    if (m.busy) Text("Looking in the CRM…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    OutlinedTextField(m.text, { m.text = it }, Modifier.fillMaxWidth(), placeholder = { Text("Type a question") }, maxLines = 4, shape = RoundedCornerShape(24.dp))
-    MainButton("Ask", enabled = m.text.isNotBlank() && !m.busy) { m.send() }
-    if (m.messages.isNotEmpty()) TextButton({ m.messages = emptyList() }, enabled = !m.busy) { Text("Start a new conversation") }
+    Row(Modifier.padding(12.dp, 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            m.text, { m.text = it }, Modifier.weight(1f), placeholder = { Text("Ask a question") }, maxLines = 4, shape = RoundedCornerShape(24.dp),
+            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
+        )
+        FilledIconButton({ m.send() }, Modifier.size(54.dp), enabled = m.text.isNotBlank() && !m.busy) { Icon(painterResource(R.drawable.ic_up), "Send") }
+    }
 }
 
-private val PERIODS = listOf("Today" to 0L, "7 days" to 6L, "30 days" to 29L)
-private val GROUPS = listOf("ad_name" to "Ad", "campaign" to "Campaign", "platform" to "Platform")
+private val PERIODS = listOf("Today" to 0L, "7 days" to 6L, "30 days" to 29L, "All" to null)
+private val GROUPS = listOf("ad_name" to "Ad", "adset_name" to "Ad set", "source_campaign" to "Ad campaign", "platform" to "Platform", "campaign" to "Campaign")
 
 @Composable
-fun ReportsScreen(api: CrmApi, onBack: () -> Unit) {
-    var period by remember { mutableStateOf(PERIODS[0]) }
+fun ReportsScreen(api: CrmApi, meta: Meta) {
+    var period by remember { mutableStateOf(PERIODS[1]) }
     var by by remember { mutableStateOf(GROUPS[0]) }
-    val page = load("reports", period to by) {
+    var camp by remember { mutableStateOf<Long?>(null) }
+    val page = load("reports", Triple(period, by, camp)) {
         val today = LocalDate.now(ZoneId.of("Asia/Kolkata")) // the CRM counts days in India time
-        api.reports(by.first, today.minusDays(period.second).toString(), today.toString())
+        api.reports(by.first, period.second?.let { today.minusDays(it).toString() }, period.second?.let { today.toString() }, camp?.toString())
     }
-    Page("Reports", onBack) {
-        Chips { PERIODS.forEach { p -> Pick(p.first, p == period) { period = p } } }
+    Page("Reports") {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Segmented(PERIODS.map { it to it.first }, period) { period = it }
+            if (meta.campaigns.size > 1) Chips { Choose("All campaigns", meta.campaigns, camp) { camp = it } }
+        }
         Show(page) { (team, rows) ->
-            Group("Calls by person") {
-                if (team.isEmpty()) Empty("No calls in this time.")
-                team.forEachIndexed { i, t -> if (i > 0) Line(); Numbers(t.name, "Calls" to t.calls, "Talked" to t.talked, "Interested" to t.interested, "Meetings" to t.meetings) }
+            Group("Team", foot = if (team.isNotEmpty()) "Number on the right = leads touched." else null) {
+                if (team.isEmpty()) Empty("No calls or messages in this time.")
+                team.forEachIndexed { i, t -> if (i > 0) Line(); TeamLine(t) }
             }
-            Chips { GROUPS.forEach { g -> Pick(g.second, g == by) { by = g } } }
-            Group("Where good leads come from", foot = "All leads, not only the time chosen above.") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Small("Compare leads by"); Chips { GROUPS.forEach { g -> Pick(g.second, g == by) { by = g } } } }
+            Group("Lead quality", foot = "All leads of the source, not only the time chosen above.") {
                 if (rows.isEmpty()) Empty("No leads yet.")
-                rows.forEachIndexed { i, r -> if (i > 0) Line(); Numbers(r.name, "Leads" to r.leads, "Hot" to r.hot, "Contacted" to r.contacted, "Won" to r.won) }
+                val max = rows.maxOfOrNull { it.leads }?.coerceAtLeast(1) ?: 1
+                rows.forEachIndexed { i, r ->
+                    if (i > 0) Line()
+                    Column(Modifier.padding(16.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(r.name, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+                        Meter(r.leads.toFloat() / max)
+                        Numbers("Leads" to r.leads, "Avg score" to r.score, "Hot" to r.hot, "Contacted" to r.contacted)
+                        Numbers("Qualified" to r.qualified, "Meetings" to r.meetings, "Won" to r.won, "Junk" to r.junk)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Numbers(title: String, vararg n: Pair<String, Int>) = Column(Modifier.padding(16.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
-    Row(Modifier.fillMaxWidth()) {
-        n.forEach { (label, v) -> Column(Modifier.weight(1f)) { Text("$v", fontSize = 17.sp, fontWeight = FontWeight.SemiBold); Text(label, fontSize = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
-    }
+private fun Numbers(vararg n: Pair<String, Int>) = Row(Modifier.fillMaxWidth()) {
+    n.forEach { (label, v) -> Column(Modifier.weight(1f)) { Text("$v", fontSize = 16.sp, fontWeight = FontWeight.SemiBold); Text(label, fontSize = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 }

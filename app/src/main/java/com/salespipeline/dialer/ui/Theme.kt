@@ -5,28 +5,49 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/** The app's own colours: green like a call button, on calm grey-green. */
+/** Indigo for what can be tapped, amber as the spark of the logo, calm cool greys for the rest. */
 private val Light = lightColorScheme(
-    primary = Color(0xFF0B6B57), onPrimary = Color.White, primaryContainer = Color(0xFFCFEBE2), onPrimaryContainer = Color(0xFF07493B),
-    background = Color(0xFFF2F5F2), onBackground = Color(0xFF17201D), surface = Color.White, onSurface = Color(0xFF17201D),
-    surfaceVariant = Color(0xFFE4EAE5), onSurfaceVariant = Color(0xFF55605B), outline = Color(0xFF7C8983), outlineVariant = Color(0xFFD6DDD8),
-    tertiary = Color(0xFF2F7D32), tertiaryContainer = Color(0xFFDCF1D6), onTertiaryContainer = Color(0xFF215A24),
-    error = Color(0xFFB3261E), errorContainer = Color(0xFFFBE3DF), onErrorContainer = Color(0xFF8A1C15),
-    secondaryContainer = Color(0xFFFCEBC5), onSecondaryContainer = Color(0xFF6B4600), surfaceContainerHigh = Color.White,
+    primary = Color(0xFF4B3BE0), onPrimary = Color.White, primaryContainer = Color(0xFFE6E3FF), onPrimaryContainer = Color(0xFF2B1FA0),
+    background = Color(0xFFF4F4FA), onBackground = Color(0xFF14131F), surface = Color.White, onSurface = Color(0xFF14131F),
+    surfaceVariant = Color(0xFFE9E9F2), onSurfaceVariant = Color(0xFF5F5E70), outline = Color(0xFF8D8CA0), outlineVariant = Color(0xFFE3E3EE),
+    tertiary = Color(0xFF12804A), tertiaryContainer = Color(0xFFD9F4E4), onTertiaryContainer = Color(0xFF0B5C34),
+    error = Color(0xFFD12C3F), errorContainer = Color(0xFFFFE3E6), onErrorContainer = Color(0xFF9E1628),
+    secondaryContainer = Color(0xFFFFEBCB), onSecondaryContainer = Color(0xFF7A4600), surfaceContainerHigh = Color.White, surfaceContainer = Color.White,
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFF6FD3BA), onPrimary = Color(0xFF00382C), primaryContainer = Color(0xFF134A3D), onPrimaryContainer = Color(0xFFC5F0E3),
-    background = Color(0xFF0E1311), onBackground = Color(0xFFE6ECE8), surface = Color(0xFF1A211E), onSurface = Color(0xFFE6ECE8),
-    surfaceVariant = Color(0xFF28312D), onSurfaceVariant = Color(0xFFA3AFA9), outline = Color(0xFF74817B), outlineVariant = Color(0xFF333D38),
-    tertiary = Color(0xFF8AD48B), tertiaryContainer = Color(0xFF1C3F1F), onTertiaryContainer = Color(0xFFC6EEC3),
-    error = Color(0xFFF2887E), errorContainer = Color(0xFF4C1A16), onErrorContainer = Color(0xFFFCD5D0),
-    secondaryContainer = Color(0xFF473306), onSecondaryContainer = Color(0xFFFBE0A4), surfaceContainerHigh = Color(0xFF222A26),
+    primary = Color(0xFFA79EFF), onPrimary = Color(0xFF1B1170), primaryContainer = Color(0xFF2E2770), onPrimaryContainer = Color(0xFFDFDBFF),
+    background = Color(0xFF0C0C13), onBackground = Color(0xFFECEBF5), surface = Color(0xFF181822), onSurface = Color(0xFFECEBF5),
+    surfaceVariant = Color(0xFF272734), onSurfaceVariant = Color(0xFFA5A4B8), outline = Color(0xFF75748A), outlineVariant = Color(0xFF2A2A38),
+    tertiary = Color(0xFF66D79B), tertiaryContainer = Color(0xFF123D28), onTertiaryContainer = Color(0xFFB4F0CF),
+    error = Color(0xFFFF8591), errorContainer = Color(0xFF4C1720), onErrorContainer = Color(0xFFFFD3D7),
+    secondaryContainer = Color(0xFF45300D), onSecondaryContainer = Color(0xFFFFDDA3), surfaceContainerHigh = Color(0xFF20202C), surfaceContainer = Color(0xFF20202C),
 )
 
-val CallGreen = Color(0xFF1FA44A)
+val CallGreen = Color(0xFF17A35B)
+val Amber = Color(0xFFFFB454)
+
+enum class ThemeMode(val label: String) { SYSTEM("Automatic"), LIGHT("Light"), DARK("Dark") }
+
+/** Whether the app is dark right now: the user's choice, or the phone's. */
+val LocalDark = staticCompositionLocalOf { false }
 
 @Composable
-fun DialerTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+fun isDark(mode: ThemeMode) = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
+
+@Composable
+fun DialerTheme(dark: Boolean, content: @Composable () -> Unit) = CompositionLocalProvider(LocalDark provides dark) {
+    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+}
+
+/** One colour per stage, the same everywhere: list, pipeline bar, lead page. */
+fun stageColor(key: String) = when (key) {
+    "new" -> Color(0xFF4B8DF8); "attempted" -> Color(0xFFF0A020); "connected" -> Color(0xFF14B8B0); "qualified" -> Color(0xFF7A6BFF); "meeting_booked" -> Color(0xFFC25BE8)
+    "proposal_sent" -> Color(0xFFEE5FA0); "won" -> Color(0xFF1FAF66); "lost" -> Color(0xFFE5495B); else -> Color(0xFF9291A5)
+}
+
+val ICON_COLORS = listOf(Color(0xFF6A5CFF), Color(0xFFF0823C), Color(0xFF17A35B), Color(0xFFE64E7B), Color(0xFF2B8CE6), Color(0xFFB058E0), Color(0xFF0FA3A0))
+fun colorFor(text: String) = ICON_COLORS[Math.floorMod(text.hashCode(), ICON_COLORS.size)]

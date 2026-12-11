@@ -59,8 +59,8 @@ class CrmApi(private val sessions: SessionStore) {
     fun recordings(filter: String? = null, leadId: Long? = null, offset: Int = 0, limit: Int = 50): Pair<List<Recording>, Int> =
         call("GET", "/calls/recordings" + query(mapOf("filter" to filter, "lead_id" to leadId?.toString(), "limit" to "$limit", "offset" to "$offset"))).let { it.list("recordings", Recording::of) to it.optInt("total") }
     fun recording(id: Long) = Recording.of(call("GET", "/calls/recordings/$id"))
-    fun reports(groupBy: String, from: String?, to: String?): Pair<List<TeamRow>, List<SourceRow>> =
-        call("GET", "/reports" + query(mapOf("group_by" to groupBy, "from" to from, "to" to to))).let { it.list("team", TeamRow::of) to it.list("rows", SourceRow::of) }
+    fun reports(groupBy: String, from: String?, to: String?, campaign: String? = null): Pair<List<TeamRow>, List<SourceRow>> =
+        call("GET", "/reports" + query(mapOf("group_by" to groupBy, "from" to from, "to" to to, "campaign_id" to campaign))).let { it.list("team", TeamRow::of) to it.list("rows", SourceRow::of) }
 
     fun findLead(number: String): Lead? {
         val digits = PhoneNumbers.digits(number).takeLast(10)
@@ -121,6 +121,43 @@ class CrmApi(private val sessions: SessionStore) {
         }
     }
 
+    // ---- pages of managers and admins ----
+
+    /** Any page of the API. A list comes back as "items". */
+    fun get(path: String, q: Map<String, String?> = emptyMap()): JSONObject = call("GET", path + query(q))
+    fun items(path: String): List<JSONObject> = get(path).list("items") { it }
+    fun write(method: String, path: String, vararg body: Pair<String, Any?>): JSONObject =
+        call(method, path, if (method == "DELETE") null else JSONObject().apply { body.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) } }, 60_000)
+
+    /** A file chosen by the user, sent with a few form fields. */
+    fun upload(path: String, key: String, files: List<Pair<String, ByteArray>>, vararg fields: Pair<String, String>): JSONObject {
+        val mark = "----dialer${UUID.randomUUID()}"
+        val parts = ArrayList<ByteArray>()
+        fields.forEach { (k, v) -> parts += "--$mark\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n".toByteArray() }
+        files.forEach { (name, data) ->
+            val safe = name.map { if (it == '"' || it == '\\' || it < ' ') '_' else it }.joinToString("")
+            parts += "--$mark\r\nContent-Disposition: form-data; name=\"$key\"; filename=\"$safe\"\r\nContent-Type: application/octet-stream\r\n\r\n".toByteArray()
+            parts += data; parts += "\r\n".toByteArray()
+        }
+        parts += "--$mark--\r\n".toByteArray()
+        val s = need()
+        return try { send(s.server, "POST", path, s.cookie, s.csrf, Body("multipart/form-data; boundary=$mark", parts.sumOf { it.size.toLong() }) { out -> parts.forEach(out::write) }, 180_000) }
+        catch (e: ServerError) { if (e.code == 401) signedOut(s); throw e }
+    }
+
+    /** The lead list as a CSV file, with the filters of the list. */
+    fun exportLeads(q: Map<String, String?>, out: java.io.OutputStream) {
+        val s = need()
+        val c = open(s.server, "GET", "/leads/export.csv" + query(q), s.cookie, null, 120_000)
+        try { check(c) { if (it == 401) signedOut(s) }; io { c.inputStream.use { it.copyTo(out) } } } finally { c.disconnect() }
+    }
+
+    /** Before signing in: a reset link goes to the admin's mailbox. */
+    fun forgot(address: String, login: String) {
+        val server = Address.clean(address, BuildConfig.LOCAL_HTTP) ?: throw ServerError(0, "Check the CRM address. It starts with https://")
+        send(server, "POST", "/auth/forgot", null, null, json(JSONObject().put("login", login.trim())))
+    }
+
     // ---- plumbing ----
 
     private class Body(val type: String, val length: Long, val write: (java.io.OutputStream) -> Unit)
@@ -154,7 +191,7 @@ class CrmApi(private val sessions: SessionStore) {
             check(c) {}
             seen(c)
             val text = io { c.inputStream.use { it.readText() } }
-            return runCatching { JSONObject(text) }.getOrElse { throw ServerError(0, "This address is not your CRM.") }
+            return runCatching { if (text.startsWith("[")) JSONObject().put("items", JSONArray(text)) else JSONObject(text) }.getOrElse { throw ServerError(0, "This address is not your CRM.") }
         } finally { c.disconnect() }
     }
 

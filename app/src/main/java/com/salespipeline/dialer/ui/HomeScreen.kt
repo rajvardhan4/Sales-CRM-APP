@@ -1,7 +1,6 @@
 package com.salespipeline.dialer.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -15,56 +14,117 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.salespipeline.dialer.R
 import com.salespipeline.dialer.core.*
+import java.time.LocalTime
+
+class HomeActions(val check: () -> Unit, val calls: () -> Unit, val today: () -> Unit, val leads: (view: String?, stage: String?) -> Unit, val lead: (Long) -> Unit, val call: (Lead) -> Unit, val reports: () -> Unit, val import: () -> Unit)
 
 @Composable
-fun HomeScreen(
-    user: User, meta: Meta, data: Loaded<Dashboard>, ready: Readiness, needsResult: Int, waiting: Int,
-    onCheck: () -> Unit, onCalls: () -> Unit, onLeads: (String?) -> Unit, onLead: (Long) -> Unit, onCall: (Lead) -> Unit,
-) = Page("Hello, ${user.name.substringBefore(' ')}") {
-    if (ready !in setOf(Readiness.PHONE, Readiness.APP)) ready.words().let { (text, tone) ->
-        Alert(text, if (ready == Readiness.NO_RECORDING) "Write the result after each call." else "Open the phone check", tone, onCheck)
-    }
-    if (needsResult > 0) Alert(if (needsResult == 1) "1 call needs you" else "$needsResult calls need you", "Tap to write the result", Tone.WARN, onCalls)
-    if (waiting > 0) Alert(if (waiting == 1) "1 call is waiting to be sent" else "$waiting calls are waiting to be sent", "It is sent by itself as soon as there is internet", Tone.INFO, onCalls)
+fun HomeScreen(user: User, meta: Meta, data: Loaded<Dashboard>, ready: Readiness, needsResult: Int, waiting: Int, act: HomeActions) = Page(
+    "Hi, ${user.name.substringBefore(' ')}", subtitle = LocalTime.now().hour.let { if (it < 12) "Good morning" else if (it < 17) "Good afternoon" else "Good evening" },
+    right = { TopIcon(R.drawable.ic_history, "Calls on this phone", act.calls); Logo(38.dp); Spacer(Modifier.width(10.dp)) },
+) {
+    if (ready !in setOf(Readiness.PHONE, Readiness.APP)) ready.words().let { (text, tone) -> Alert(text, if (ready == Readiness.NO_RECORDING) "Write the result after each call." else "Open the phone check", tone, act.check) }
+    if (needsResult > 0) Alert(if (needsResult == 1) "1 call needs you" else "$needsResult calls need you", "Tap to write the result", Tone.WARN, act.calls)
+    if (waiting > 0) Alert(if (waiting == 1) "1 call is waiting to be sent" else "$waiting calls are waiting to be sent", "It is sent by itself as soon as there is internet", Tone.INFO, act.calls)
     Show(data) { d ->
-        val mine = d.today.fold(TeamRow("", 0, 0, 0, 0, 0)) { a, b -> TeamRow("", a.calls + b.calls, a.messages + b.messages, a.talked + b.talked, a.interested + b.interested, a.meetings + b.meetings) }
+        if (d.total == 0) {
+            Group { Empty("No leads yet.") }
+            if (user.isManager) MainButton("Import leads", icon = R.drawable.ic_upload, onClick = act.import)
+            return@Show
+        }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Figure(d.due, "Due now", Modifier.weight(1f)) { onLeads("due") }
-                Figure(d.untouched, "Not called yet", Modifier.weight(1f)) { onLeads("untouched") }
+                Figure(d.due, "Due now", R.drawable.ic_clock, Color(0xFFE5495B), Modifier.weight(1f), act.today)
+                Figure(d.untouched, "Not contacted", R.drawable.ic_people, Color(0xFFF0823C), Modifier.weight(1f)) { act.leads("untouched", null) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Figure(d.hot, "Hot leads", Modifier.weight(1f)) { onLeads("hot") }
-                Figure(d.total, "All leads", Modifier.weight(1f)) { onLeads(null) }
+                Figure(d.hot, "Hot leads", R.drawable.ic_flame, Color(0xFFE64E7B), Modifier.weight(1f)) { act.leads("hot", null) }
+                Figure(d.total, "Total leads", R.drawable.ic_chart, Color(0xFF6A5CFF), Modifier.weight(1f)) { act.leads(null, null) }
             }
         }
-        Group(if (user.isManager) "Team today" else "Today") {
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-                listOf(mine.calls to "Calls", mine.talked to "Talked", mine.interested to "Interested", mine.meetings to "Meetings").forEach { (n, label) ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$n", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Pipeline(d) { act.leads(null, it) }
+        if (d.perDay.isNotEmpty()) NewLeads(d.perDay)
+        val parts = listOf("followup" to d.dueTotal, "not_connected" to d.due - d.dueTotal).map { (g, n) -> Triple(g, n, d.next.filter { it.dueGroup == g }) }.filter { it.third.isNotEmpty() }
+        if (parts.isEmpty()) Group("Due now") { Empty("Nothing due. Nice work!") }
+        parts.forEachIndexed { i, (g, n, rows) -> Group(dueTitle(g, n), action = if (i == 0 && d.due > d.next.size) "See all" else null, onAction = act.today) { LeadRows(rows, meta, act) } }
+        if (d.hotLeads.isNotEmpty()) Group("Hottest open leads", action = "See all", onAction = { act.leads("hot", null) }) { LeadRows(d.hotLeads, meta, act) }
+        Group(if (user.isManager) "Team today" else "My day", foot = if (d.today.isNotEmpty()) "Number on the right = leads touched today." else null) {
+            if (d.today.isEmpty()) Empty("No calls or messages today yet.")
+            d.today.forEachIndexed { i, t -> if (i > 0) Line(); TeamLine(t) }
+        }
+        if (d.ads.isNotEmpty()) Group("Leads by ad", action = "Reports", onAction = act.reports) {
+            val max = d.ads.maxOf { it.leads }.coerceAtLeast(1)
+            d.ads.take(5).forEachIndexed { i, a ->
+                if (i > 0) Line()
+                Column(Modifier.padding(16.dp, 11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row {
+                        Text(a.name, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${a.leads}", Modifier.padding(start = 10.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
+                    Small("Average score ${a.score} · ${a.hot} hot · ${a.qualified} qualified · ${a.won} won")
+                    Meter(a.leads.toFloat() / max)
                 }
             }
         }
-        val next = d.next.ifEmpty { d.hotLeads }
-        Group(if (d.next.isNotEmpty()) "Call next" else "Hot leads") {
-            if (next.isEmpty()) Empty("Nothing is due. Pick a lead from the Leads tab.")
-            next.forEachIndexed { i, l -> if (i > 0) Line(); LeadRow(l, meta, { onLead(l.id) }, { onCall(l) }) }
-        }
-        if (d.due > d.next.size) SoftButton("Show all ${d.due} due leads", Modifier.fillMaxWidth()) { onLeads("due") }
+        Spacer(Modifier.height(64.dp)) // the round dial button floats here
     }
 }
 
 @Composable
+private fun ColumnScope.LeadRows(rows: List<Lead>, meta: Meta, act: HomeActions) = rows.forEachIndexed { i, l -> if (i > 0) Line(); LeadRow(l, meta, { act.lead(l.id) }, { act.call(l) }) }
+
+@Composable
+private fun Pipeline(d: Dashboard, onStage: (String) -> Unit) = Group("Pipeline", foot = "${d.called} called · ${d.messaged} messaged · ${d.wonPct}% won") {
+    val shown = d.stages.filter { it.third > 0 }
+    if (shown.isNotEmpty()) Row(Modifier.padding(16.dp, 16.dp, 16.dp, 6.dp).fillMaxWidth().height(12.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        shown.forEach { (key, _, n) -> Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(stageColor(key))) }
+    }
+    d.stages.chunked(2).forEach { pair ->
+        Row(Modifier.padding(horizontal = 8.dp)) {
+            pair.forEach { (key, label, n) ->
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { onStage(key) }.heightIn(min = 42.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(stageColor(key)))
+                    Text(label, Modifier.weight(1f).padding(horizontal = 8.dp), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$n", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun NewLeads(days: List<Int>) = Group("New leads", foot = "${days.takeLast(7).sum()} in the last 7 days") {
+    val max = (days.maxOrNull() ?: 1).coerceAtLeast(1)
+    Row(Modifier.padding(16.dp, 16.dp, 16.dp, 6.dp).fillMaxWidth().height(90.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+        days.forEach { n -> Box(Modifier.weight(1f).fillMaxHeight((n.toFloat() / max).coerceAtLeast(0.03f)).clip(RoundedCornerShape(3.dp)).background(if (n == 0) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary)) }
+    }
+    Row(Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp)) { Small("${days.size} days ago", Modifier.weight(1f)); Small("Today") }
+}
+
+@Composable
+fun Meter(part: Float) = Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(Modifier.fillMaxWidth(part.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+}
+
+fun dueTitle(group: String?, n: Int) = (if (group == "followup") "Follow-up due" else "Tried, not connected") + " ($n)"
+
+@Composable fun Small(text: String, modifier: Modifier = Modifier) = Text(text, modifier, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+fun TeamLine(t: TeamRow) = Row2(t.name, "${t.calls} calls · ${t.messages} messages · ${t.talked} talked · ${t.interested} interested · ${t.meetings} meetings", start = { Avatar(t.name, 38.dp) }) {
+    Text("${t.leads}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
 private fun Alert(title: String, text: String, tone: Tone, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(tone.back()).clickable(role = Role.Button, onClick = onClick).padding(16.dp),
-    verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tone.back()).clickable(role = Role.Button, onClick = onClick).padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f)) {
         Text(title, color = tone.ink(), fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
@@ -74,34 +134,37 @@ private fun Alert(title: String, text: String, tone: Tone, onClick: () -> Unit) 
 }
 
 @Composable
-private fun Figure(n: Int, label: String, modifier: Modifier, onClick: () -> Unit) = Column(
-    modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
-        .clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+private fun Figure(n: Int, label: String, icon: Int, color: Color, modifier: Modifier, onClick: () -> Unit) = Column(
+    modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).clickable(role = Role.Button, onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
-    Text("$n", fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+    Row(verticalAlignment = Alignment.CenterVertically) { IconTile(icon, color, 34.dp); Spacer(Modifier.weight(1f)); Text("$n", fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold) }
     Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** One lead in a list: who, why now, and a call button. */
+/** One lead in a list: who, why now, stage, score and a call button. */
 @Composable
 fun LeadRow(l: Lead, meta: Meta, onOpen: () -> Unit, onCall: (() -> Unit)?) = Row(
-    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).heightIn(min = 72.dp).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-    verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).heightIn(min = 72.dp).padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(l.name, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    Avatar(l.name)
+    Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(l.name, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val tried = if (l.lastOutcome != null && l.lastContact != null) "${meta.outcome(l.lastOutcome)} · ${Times.show(l.lastContact)}" else null
+        val late = l.followUp != null && Times.isPast(l.followUp) && l.dueGroup != "not_connected"
         Text(
             when {
+                l.dueGroup == "not_connected" -> tried ?: "Call tried"
                 l.followUp != null -> followUpWords(l.followUp).first
-                l.lastOutcome != null && l.lastContact != null -> "${meta.outcome(l.lastOutcome)} · ${Times.show(l.lastContact)}"
+                tried != null -> tried
                 l.leadDate != null -> "New lead · ${Times.show(l.leadDate)}"
-                else -> l.campaign.orEmpty()
-            }, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            color = if (l.followUp != null && Times.isPast(l.followUp)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                else -> l.campaign ?: "New lead"
+            },
+            fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Badge2(meta.stage(l.stage), Tone.PLAIN); Badge2(scoreWord(l), scoreTone(l.scoreLabel)) }
+        StageChip(l.stage, meta.stage(l.stage))
     }
-    if (onCall != null && l.phone != null) FilledIconButton(onCall, Modifier.padding(start = 8.dp).size(48.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = CallGreen, contentColor = Color.White)) {
-        Icon(painterResource(R.drawable.ic_call), "Call ${l.name}", Modifier.size(22.dp))
+    ScoreRing(l.score, l.scoreLabel)
+    if (onCall != null && l.phone != null) FilledIconButton(onCall, Modifier.padding(start = 4.dp).size(48.dp).padding(3.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = CallGreen, contentColor = Color.White)) {
+        Icon(painterResource(R.drawable.ic_call), "Call ${l.name}", Modifier.size(20.dp))
     }
 }

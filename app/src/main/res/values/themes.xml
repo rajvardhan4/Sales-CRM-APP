@@ -1,7 +1,9 @@
 <resources>
-    <style name="Theme.Dialer" parent="android:Theme.DeviceDefault.DayNight" >
+    <style name="Theme.Dialer" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/window</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31" xmlns:tools="http://schemas.android.com/tools">#4B3BE0</item>
     </style>
-    <color name="ic_bg">#0B6B57</color>
+    <color name="window">#F4F4FA</color>
 </resources>

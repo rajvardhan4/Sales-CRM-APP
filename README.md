@@ -1,7 +1,9 @@
-# Sales Dialer (Android app of the Sales CRM)
+# Sales Pipeline (Android app of the Sales CRM, earlier name: Sales Dialer)
 
 Telecallers sign in with their CRM login, call leads over the phone's own SIM, and the recording goes to the CRM by itself.
-Uses the web's existing API. English only, own design, no WebView, no Google Drive, no folder to choose.
+Uses the web's existing API. English only, no WebView, no Google Drive, no folder to choose.
+Since 2.0 it has the same tabs, pages and settings as the web (owner's wish), in its own colours: indigo with an amber spark, own logo,
+light/dark/automatic under Settings. Left out on purpose: everything about Google Drive.
 
 | Way | How | Needs |
 |---|---|---|
@@ -20,7 +22,7 @@ voices are there depends on the phone's hardware. That is what the test is for.
 - `phone/`    `CallService` follows one call; `PhoneRecordings` and `CallLogReader` only read
 - `recorder/` pairing, starting and talking to the recorder
 - `shell/`    the recorder itself (parts adapted from scrcpy, Apache-2.0, see file headers)
-- `ui/`, `MainActivity.kt`  screens (Compose)
+- `ui/`, `MainActivity.kt`  screens (Compose): `Theme` colours, `Parts` and `Base` shared pieces, `WorkScreens` recordings, import, campaigns, team; `SettingsScreens` settings
 
 ## Safety rules (keep them)
 - HTTPS only. Cookie and CSRF token are encrypted with a Keystore key; the password is never stored.
@@ -29,6 +31,8 @@ voices are there depends on the phone's hardware. That is what the test is for.
 - It records only while the app asks for it, and only calls started in this app.
 - The phone's recordings are read, never changed or deleted. Own recordings stay in private storage, no backups.
 - The shared report has no names and no phone numbers. Codes with `*` or `#` are never dialled; emergency numbers open the phone's dialer.
+- Recording audio from the CRM is loaded into the cache only to listen and is deleted when the page closes. Pages kept in memory (`Cache`) are emptied when the login changes.
+- New tokens and keys are shown once, never stored on the phone, and marked sensitive when copied. Deleting always asks first; "Delete all data" needs the word DELETE.
 - No accessibility, SMS or notification-reading permission: Play Protect may block such APKs, and they are not needed.
 
 ## Build
@@ -39,6 +43,7 @@ cannot be installed over the old app.
 ```
 gradle :app:testDebugUnitTest :app:assembleRelease
 ```
+Release builds are shrunk by R8 (`proguard-rules.pro`). The recorder starts by class name, so after changes there, pair and record once on a **shrunk** build.
 APK: `app/build/outputs/apk/release/app-release.apk`. `crmUrl=https://...` in `C:/Android/keys/app.properties` fills in the CRM address at sign-in.
 `:app:assembleLocal` makes a second app for the emulator that may use `http://10.0.2.2:3100`. Never hand that one out.
 

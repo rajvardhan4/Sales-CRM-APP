@@ -140,7 +140,7 @@ class CallService : Service() {
 
     private fun notification(): Notification = NotificationCompat.Builder(this, App.CH_CALL)
         .setSmallIcon(R.drawable.ic_call)
-        .setContentTitle("Sales Dialer")
+        .setContentTitle("Sales Pipeline")
         .setContentText("Following your call and its recording")
         .setOngoing(true)
         .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))

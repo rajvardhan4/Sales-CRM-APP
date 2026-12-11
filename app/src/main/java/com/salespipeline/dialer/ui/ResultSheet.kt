@@ -62,7 +62,7 @@ fun FollowUpPicker(value: Long?, onChange: (Long?) -> Unit) {
     val quick = remember { Times.followUps() }
     fun pick() {
         val zone = ZoneId.systemDefault()
-        val start = Instant.ofEpochMilli(value ?: quick[1].second).atZone(zone)
+        val start = Instant.ofEpochMilli(value ?: quick.first { it.first == "Tomorrow" }.second).atZone(zone)
         DatePickerDialog(context, { _, y, m, d ->
             TimePickerDialog(context, { _, h, min -> onChange(ZonedDateTime.of(y, m + 1, d, h, min, 0, 0, zone).toInstant().toEpochMilli()) }, start.hour, start.minute, false).show()
         }, start.year, start.monthValue - 1, start.dayOfMonth).show()
@@ -99,12 +99,15 @@ fun ResultSheet(meta: Meta, who: String, notPickedUp: Boolean, onClose: () -> Un
 @Composable
 fun LogSheet(lead: Lead, meta: Meta, type: String, onClose: () -> Unit, onSave: suspend (String, String?, String?, Long?) -> String?) {
     var kind by remember { mutableStateOf(type) }
-    var outcome by remember { mutableStateOf(if (type == "note") null else "sent") }
+    var outcome by remember { mutableStateOf(if (type == "whatsapp" || type == "email") "sent" else null) }
     var notes by remember { mutableStateOf("") }
     var followUp by remember { mutableStateOf<Long?>(null) }
-    Sheet("Add to history", lead.name, onClose) {
-        Chips { listOf("note" to "Note", "whatsapp" to "WhatsApp", "email" to "Email").forEach { (k, t) -> Pick(t, kind == k) { kind = k; outcome = if (k == "note") null else "sent" } } }
-        if (kind != "note") Grid(meta.outcomes.filter { it.key in listOf("sent", "replied", "interested", "not_interested") }, outcome) { outcome = it }
+    Sheet("Log activity", lead.name, onClose) {
+        Segmented(listOf("call" to "Call", "whatsapp" to "WhatsApp", "email" to "Email", "note" to "Note"), kind) { kind = it; outcome = if (it == "whatsapp" || it == "email") "sent" else null }
+        if (kind == "call") {
+            Small("Calls made with this app are added by themselves. Use this for a call from another phone.")
+            Grid(meta.callOutcomes, outcome) { outcome = it }
+        } else if (kind != "note") Grid(meta.outcomes.filter { it.key in listOf("sent", "replied", "interested", "meeting_booked", "not_interested") }, outcome) { outcome = it }
         NoteField(notes) { notes = it }
         FollowUpPicker(followUp) { followUp = it }
         Save("Save", if (kind == "note") notes.isNotBlank() else outcome != null) { onSave(kind, outcome, notes, followUp) }

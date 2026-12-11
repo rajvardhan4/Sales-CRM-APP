@@ -27,9 +27,10 @@ import com.salespipeline.dialer.R
 import com.salespipeline.dialer.core.PhoneNumbers
 
 @Composable
-fun DialerScreen(number: String, onNumber: (String) -> Unit, recorderLine: String, recorderTone: Tone, found: String?, onFound: () -> Unit, onRecorder: () -> Unit, onCall: () -> Unit) {
+fun DialerScreen(number: String, onNumber: (String) -> Unit, recorderLine: String, recorderTone: Tone, found: String?, onFound: () -> Unit, onBack: () -> Unit, onRecorder: () -> Unit, onCall: () -> Unit) {
     val context = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
+        IconButton(onBack, Modifier.align(Alignment.TopStart).padding(4.dp).size(48.dp)) { Icon(painterResource(R.drawable.ic_back), "Back", tint = MaterialTheme.colorScheme.primary) }
         val key = min(min(84.dp, (maxWidth - 72.dp) / 3), (maxHeight - 190.dp) / 5.4f)
         Column(Modifier.widthIn(max = 360.dp).fillMaxHeight().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
             TextButton(onRecorder, Modifier.heightIn(min = 48.dp)) { Badge2(recorderLine, recorderTone) }
