@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Dialer" parent="android:Theme.DeviceDefault.DayNight" >
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <color name="ic_bg">#0B6B57</color>
+</resources>
