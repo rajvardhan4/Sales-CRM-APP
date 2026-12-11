@@ -62,7 +62,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class Tab(val label: String, val icon: Int) {
-    HOME("Home", R.drawable.ic_home), TODAY("Today", R.drawable.ic_today), LEADS("Leads", R.drawable.ic_people), REPORTS("Reports", R.drawable.ic_chart), ASK("Ask AI", R.drawable.ic_ai), SETTINGS("Settings", R.drawable.ic_gear)
+    HOME("Home", R.drawable.ic_home), TODAY("Today", R.drawable.ic_today), LEADS("Leads", R.drawable.ic_people), DIAL("Dialer", R.drawable.ic_dialpad), REPORTS("Reports", R.drawable.ic_chart), ASK("Ask AI", R.drawable.ic_ai), SETTINGS("Settings", R.drawable.ic_gear)
 }
 
 class MainActivity : ComponentActivity() {
@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
         val attention by app.sender.attention.collectAsState()
 
         var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
-        /** Pages on top of the tab: "lead/5", "call/17…", "rec/9", "dialer", "calls", "check", "setup", "dial" (test call), and the pages of Settings. */
+        /** Pages on top of the tab: "lead/5", "call/17…", "rec/9", "calls", "check", "setup", "dial" (test call), and the pages of Settings. */
         var pages by rememberSaveable { mutableStateOf(listOf<String>()) }
         fun go(page: String) { if (pages.lastOrNull() != page) pages = pages + page }
         val back = { pages = pages.dropLast(1) }
@@ -196,9 +196,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             },
-            floatingActionButton = {
-                if (s != null && page == null && tab in setOf(Tab.HOME, Tab.TODAY, Tab.LEADS)) FloatingActionButton({ go("dialer") }, containerColor = CallGreen, contentColor = Color.White, shape = CircleShape) { Icon(painterResource(R.drawable.ic_dialpad), "Open the dialer") }
-            },
         ) { space ->
             Crossfade(page to tab, Modifier.fillMaxSize().padding(bottom = space.calculateBottomPadding()).consumeWindowInsets(PaddingValues(bottom = space.calculateBottomPadding())), tween(140), label = "page") { (page, at) ->
                 // Coming back to a page shows the same place again.
@@ -251,16 +248,16 @@ class MainActivity : ComponentActivity() {
                     page?.startsWith("lead/") == true -> LeadScreen(
                         app.api, user, s.meta, page.substringAfter('/').toLong(), resumes to steps.values.count { it == Step.DONE }, back, ::dial, { go("lead/$it") }, { go("rec/$it") }, ::open,
                     )
-                    page == "dialer" -> {
+                    page == null && at == Tab.DIAL -> {
                         var found by remember { mutableStateOf<Lead?>(null) }
                         LaunchedEffect(number) { found = null; if (PhoneNumbers.digits(number).length >= 10) { delay(400); found = attempt { app.api.findLead(number) }.first } }
                         DialerScreen(
                             number, { if (PhoneNumbers.digits(it).length <= PhoneNumbers.MAX_DIGITS) number = it }, ready.words().first, ready.words().second,
-                            found?.name, { found?.let { go("lead/${it.id}") } }, onBack = back, onRecorder = { go("check") },
+                            found?.name, { found?.let { go("lead/${it.id}") } }, onBack = null, onRecorder = { go("check") },
                             onCall = { dial(Plan(number, found?.id, found?.name)) },
                         )
                     }
-                    page == "calls" -> CallsScreen(calls, ::step, sending, { go("call/$it") }, back, { go("dialer") })
+                    page == "calls" -> CallsScreen(calls, ::step, sending, { go("call/$it") }, back, { show(Tab.DIAL) })
                     page?.startsWith("rec/") == true -> RecordingScreen(app.api, user, page.substringAfter('/').toLong(), back) { go("lead/$it") }
                     page == "recordings" -> RecordingsScreen(app.api, resumes to done, back) { go("rec/$it") }
                     page == "import" -> ImportScreen(app.api, s.meta, back) { changed(); showLeads() }

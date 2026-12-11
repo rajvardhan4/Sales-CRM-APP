@@ -3,7 +3,8 @@
 Telecallers sign in with their CRM login, call leads over the phone's own SIM, and the recording goes to the CRM by itself.
 Uses the web's existing API. English only, no WebView, no Google Drive, no folder to choose.
 Since 2.0 it has the same tabs, pages and settings as the web (owner's wish), in its own colours: indigo with an amber spark, own logo,
-light/dark/automatic under Settings. Left out on purpose: everything about Google Drive.
+light/dark/automatic under Settings. Left out on purpose: everything about Google Drive. The app never shows the CRM
+address (owner): it is built in, the login has no address field.
 
 | Way | How | Needs |
 |---|---|---|

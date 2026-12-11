@@ -27,13 +27,15 @@ import kotlinx.coroutines.launch
 fun LoginScreen(startAddress: String, startEmail: String, message: String?, login: (String, String, String) -> Unit, forgot: (String, String) -> Unit, onDone: (String, String) -> Unit, onCheck: () -> Unit) = Column(
     Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
 ) {
-    var address by rememberSaveable { mutableStateOf(startAddress) }
+    // The CRM address is built into the app and never shown.
+    val fixed = com.salespipeline.dialer.BuildConfig.CRM_URL.isNotEmpty()
+    var address by rememberSaveable { mutableStateOf(if (fixed) com.salespipeline.dialer.BuildConfig.CRM_URL else startAddress) }
     var email by rememberSaveable { mutableStateOf(startEmail) }
     var password by remember { mutableStateOf("") } // never saved, not even when Android restarts the screen
     var show by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var editAddress by rememberSaveable { mutableStateOf(startAddress.isEmpty()) }
+    var editAddress by rememberSaveable { mutableStateOf(!fixed && startAddress.isEmpty()) }
     val scope = rememberCoroutineScope()
     val ready = !busy && address.isNotBlank() && email.isNotBlank() && password.isNotEmpty()
     fun go() {
@@ -69,7 +71,7 @@ fun LoginScreen(startAddress: String, startEmail: String, message: String?, logi
         TextButton({
             if (email.isBlank()) act.say("Type your email first") else act.run("If this login exists, a reset link was sent by email to the admin", { forgot(address, email) })
         }, Modifier.heightIn(min = 48.dp), enabled = !act.busy) { Text("Forgot password?") }
-        if (!editAddress) TextButton({ editAddress = true }, Modifier.heightIn(min = 48.dp)) { Text("Change CRM address") }
+        if (!editAddress && !fixed) TextButton({ editAddress = true }, Modifier.heightIn(min = 48.dp)) { Text("Change CRM address") }
         TextButton(onCheck, Modifier.heightIn(min = 48.dp)) { Text("Check call recording on this phone") }
     }
 }

@@ -21,8 +21,8 @@ android {
         applicationId = "com.salespipeline.dialer"
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "2.0"
+        versionCode = 5
+        versionName = "2.1"
         // Not a secret, but not for the public repository either: crmUrl=https://... in C:/Android/keys/app.properties.
         buildConfigField("String", "CRM_URL", "\"${app.getProperty("crmUrl", "")}\"")
         buildConfigField("boolean", "LOCAL_HTTP", "false")

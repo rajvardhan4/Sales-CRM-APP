@@ -59,7 +59,7 @@ fun SettingsScreen(api: CrmApi, user: User, server: String, unsent: Int, version
         if (user.isAdmin) Group("Danger zone", foot = "Deletes all leads, campaigns and recordings. Logins and settings stay.") { Row2("Delete all data", onClick = { danger = true }, danger = true, start = { IconTile(R.drawable.ic_trash, Color(0xFFE5495B)) }) }
         SoftButton("Sign out", Modifier.fillMaxWidth(), danger = true) { sure = true }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Logo(44.dp); Text("Sales Pipeline", fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Small("Version $version · ${server.substringAfter("://")}")
+            Logo(44.dp); Text("Sales Pipeline", fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Small("Version $version")
         }
     }
     if (sure) Confirm(
@@ -108,10 +108,9 @@ fun ConnectorScreen(api: CrmApi, meta: Meta, server: String, onBack: () -> Unit)
     var name by remember { mutableStateOf("") }
     var fresh by remember { mutableStateOf<String?>(null) }
     var gone by remember { mutableStateOf<JSONObject?>(null) }
-    val address = "${meta.origin.ifEmpty { server }}/mcp"
     Page("Claude connector", onBack) {
         Small("Lets Claude work with your leads: find, update and report. It can do what your own login can do.")
-        Group("Connector address", foot = "In Claude: Settings, Connectors, Add custom connector. Then sign in with your CRM login.") { Row2(address) { TopIcon(R.drawable.ic_copy, "Copy address") { copy(context, address); act.say("Copied") } } }
+        Small("Claude is set up on a computer, under Settings, Connectors. Tokens are only for tools that cannot sign in.")
         Group("Access tokens", foot = "Only for tools that cannot sign in. Anyone with a token can use the CRM as you.") {
             Show(page) { rows ->
                 if (rows.isEmpty()) Empty("No tokens.")
