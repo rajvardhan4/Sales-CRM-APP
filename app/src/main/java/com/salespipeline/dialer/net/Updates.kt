@@ -108,8 +108,19 @@ object Updates {
 
     fun canInstall(context: Context) = context.packageManager.canRequestPackageInstalls()
 
-    /** Hands the file to Android, which asks the user "Update this app?". */
+    /**
+     * Opens the phone's own installer with the file, the same as tapping an APK in Files. It asks "Update this app?".
+     * Works on Samsung, Xiaomi, Vivo, Oppo and others, where an install session can be stopped by the phone.
+     */
     fun install(context: Context, file: File) {
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.updates", file)
+        val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { context.startActivity(open) } catch (_: android.content.ActivityNotFoundException) { installWithSession(context, file) }
+    }
+
+    /** Fallback for phones without an installer screen for files. */
+    private fun installWithSession(context: Context, file: File) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(context.packageName) }
         val id = installer.createSession(params)
@@ -132,7 +143,7 @@ class UpdateReceiver : BroadcastReceiver() {
                 confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
             PackageInstaller.STATUS_SUCCESS -> Unit
-            PackageInstaller.STATUS_FAILURE_ABORTED -> Toast.makeText(context, "Update cancelled. You can update later from Settings.", Toast.LENGTH_LONG).show()
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Toast.makeText(context, "The update did not finish. Try again: Settings, Check for updates.", Toast.LENGTH_LONG).show()
             else -> Toast.makeText(context, "The update could not be installed. ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""}".trim(), Toast.LENGTH_LONG).show()
         }
     }

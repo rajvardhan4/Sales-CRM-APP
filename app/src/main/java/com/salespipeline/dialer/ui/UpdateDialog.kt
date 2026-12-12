@@ -31,7 +31,9 @@ class UpdateModel(private val context: Context, private val scope: CoroutineScop
     private var lastCheck = 0L
     private var later: Long? = null
 
-    init { Updates.folder(context).deleteRecursively() }
+    // Once per app start, so a screen rotation during the install never removes the file the installer is reading.
+    init { if (!cleaned) { cleaned = true; Updates.folder(context).deleteRecursively() } }
+    private companion object { var cleaned = false }
 
     /** On open and on return to the app; at most every 3 hours. */
     fun checkIfDue() { if (System.currentTimeMillis() - lastCheck > 3 * 3600_000L) check(manual = false) }
