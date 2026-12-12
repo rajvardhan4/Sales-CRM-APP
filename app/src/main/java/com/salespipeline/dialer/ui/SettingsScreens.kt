@@ -28,7 +28,7 @@ private fun copy(context: Context, text: String, secret: Boolean = false) = cont
 )
 
 @Composable
-fun SettingsScreen(api: CrmApi, user: User, server: String, unsent: Int, version: String, theme: ThemeMode, onTheme: (ThemeMode) -> Unit, go: (String) -> Unit, onLogout: () -> Unit, onChanged: () -> Unit) {
+fun SettingsScreen(api: CrmApi, user: User, server: String, unsent: Int, version: String, theme: ThemeMode, onTheme: (ThemeMode) -> Unit, go: (String) -> Unit, onUpdate: () -> Unit, onLogout: () -> Unit, onChanged: () -> Unit) {
     var sure by remember { mutableStateOf(false) }
     var danger by remember { mutableStateOf(false) }
     @Composable fun Entry(title: String, icon: Int, color: Color, page: String, text: String? = null) = Row2(title, text, onClick = { go(page) }, start = { IconTile(icon, color) })
@@ -57,6 +57,7 @@ fun SettingsScreen(api: CrmApi, user: User, server: String, unsent: Int, version
             Entry("Security log", R.drawable.ic_shield, Color(0xFF4B3BE0), "audit")
         }
         if (user.isAdmin) Group("Danger zone", foot = "Deletes all leads, campaigns and recordings. Logins and settings stay.") { Row2("Delete all data", onClick = { danger = true }, danger = true, start = { IconTile(R.drawable.ic_trash, Color(0xFFE5495B)) }) }
+        Group("App") { Row2("Check for updates", "You have version $version", onClick = onUpdate, start = { IconTile(R.drawable.ic_download, Color(0xFF17A35B)) }) }
         SoftButton("Sign out", Modifier.fillMaxWidth(), danger = true) { sure = true }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Logo(44.dp); Text("Sales Pipeline", fontSize = 15.sp, fontWeight = FontWeight.SemiBold); Small("Version $version")

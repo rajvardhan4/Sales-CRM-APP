@@ -93,14 +93,17 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(style, style)
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (dark) 0xFF0C0C13.toInt() else 0xFFF4F4FA.toInt()))
             }
-            DialerTheme(dark) { Surface(Modifier.glow(dark), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) { Screen(theme) { theme = it; app.prefs.theme = it.name } } }
+            DialerTheme(dark) { Surface(Modifier.glow(dark), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) { Screen(theme) { theme = it; app.prefs.theme = it.name }; UpdateDialog(updates) } }
         }
     }
+
+    private val updates by lazy { UpdateModel(applicationContext, kotlinx.coroutines.MainScope()) }
 
     override fun onResume() {
         super.onResume()
         visible = true; resumes++
         app.recorder.refresh(); app.sender.kick()
+        updates.checkIfDue()
         if (app.sessions.current() != null) app.scope.launch { runCatching { app.api.refresh() } }
     }
 
@@ -278,7 +281,7 @@ class MainActivity : ComponentActivity() {
                     at == Tab.LEADS -> LeadsScreen(leads, user, s.meta, { go("lead/$it") }, ::dial, { addLead = true }, { export.launch("leads-${java.time.LocalDate.now()}.csv") })
                     at == Tab.REPORTS -> ReportsScreen(app.api, s.meta)
                     at == Tab.ASK -> AskScreen(ask) { go("lead/$it") }
-                    else -> SettingsScreen(app.api, user, s.server, unsent + needs, BuildConfig.VERSION_NAME, theme, onTheme, ::go, onLogout = {
+                    else -> SettingsScreen(app.api, user, s.server, unsent + needs, BuildConfig.VERSION_NAME, theme, onTheme, ::go, onUpdate = { updates.check(manual = true) }, onLogout = {
                         scope.launch(Dispatchers.IO) { app.api.logout(); app.calls.forgetSent(s.account) }
                     }, onChanged = { changed(); show(Tab.HOME) })
                 }

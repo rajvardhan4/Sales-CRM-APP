@@ -21,11 +21,13 @@ android {
         applicationId = "com.salespipeline.dialer"
         minSdk = 29
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.3"
+        versionCode = 8
+        versionName = "2.4"
         // Not a secret, but not for the public repository either: crmUrl=https://... in C:/Android/keys/app.properties.
         buildConfigField("String", "CRM_URL", "\"${app.getProperty("crmUrl", "")}\"")
         buildConfigField("boolean", "LOCAL_HTTP", "false")
+        // New versions are published as GitHub releases of this repository (see release.sh); the app asks here.
+        buildConfigField("String", "UPDATE_URL", "\"https://api.github.com/repos/rajvardhan4/Sales-CRM-APP/releases/latest\"")
     }
     signingConfigs {
         if (keys.isNotEmpty()) create("release") {
@@ -51,6 +53,7 @@ android {
             ndk { abiFilters += "x86_64" }
             buildConfigField("boolean", "LOCAL_HTTP", "true")
             buildConfigField("String", "CRM_URL", "\"http://10.0.2.2:3100\"")
+            buildConfigField("String", "UPDATE_URL", "\"http://10.0.2.2:3100/test/release\"")
             matchingFallbacks += "release"
         }
     }

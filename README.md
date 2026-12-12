@@ -34,6 +34,8 @@ voices are there depends on the phone's hardware. That is what the test is for.
 - The shared report has no names and no phone numbers. Codes with `*` or `#` are never dialled; emergency numbers open the phone's dialer.
 - Recording audio from the CRM is loaded into the cache only to listen and is deleted when the page closes. Pages kept in memory (`Cache`) are emptied when the login changes.
 - New tokens and keys are shown once, never stored on the phone, and marked sensitive when copied. Deleting always asks first; "Delete all data" needs the word DELETE.
+- Updates (`net/Updates.kt`): HTTPS only; the file must be this app, newer, and signed with the same key, else it is deleted. Android always asks
+  "Update this app?" (nothing installs silently). The downloaded file is removed when the app starts again.
 - No accessibility, SMS or notification-reading permission: Play Protect may block such APKs, and they are not needed.
 
 ## Build
@@ -46,6 +48,13 @@ gradle :app:testDebugUnitTest :app:assembleRelease
 ```
 Release builds are shrunk by R8 (`proguard-rules.pro`). The recorder starts by class name, so after changes there, pair and record once on a **shrunk** build.
 APK: `app/build/outputs/apk/release/app-release.apk`. `crmUrl=https://...` in `C:/Android/keys/app.properties` fills in the CRM address at sign-in.
+## Publishing an update (phones get a popup)
+1. Raise `versionCode` by 1 and `versionName` in `app/build.gradle.kts`, commit.
+2. `./release.sh "What is new"`: tests, builds and signs on this PC, pushes, and creates the GitHub release `v<versionName>` with
+   `sales-pipeline-<versionName>-<versionCode>.apk`. The app checks `releases/latest` when it opens (at most every 3 hours) and in
+   Settings, Check for updates. First time on a phone, Android asks once to allow installs from Sales Pipeline.
+   Note: the repository is public, so anyone can download the APK (the CRM address is inside it, as in every build; the CRM still needs a login).
+
 `:app:assembleLocal` makes a second app for the emulator that may use `http://10.0.2.2:3100`. Never hand that one out.
 
 ## Known limits
