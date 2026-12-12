@@ -192,7 +192,18 @@ fun MailScreen(api: CrmApi, onBack: () -> Unit) {
 @Composable
 fun AuditScreen(api: CrmApi, onBack: () -> Unit) {
     val page = load("audit") { api.items("/audit").map { Triple((it.text("action") ?: "").replace('_', ' ').replaceFirstChar(Char::uppercase), it, it.time("created_at")) } }
+    val keep = load("auditkeep") { api.get("/audit/settings") }
+    val act = rememberAct()
     Page("Security log", onBack) {
+        // Shown only when the CRM offers it (older CRM versions do not).
+        keep.data?.let { k ->
+            val choices = k.optJSONArray("choices")?.let { a -> List(a.length()) { a.getInt(it) } }.orEmpty()
+            Group("Keep entries", foot = "Older entries are deleted by themselves, once an hour. Shortest time is 30 days, so nobody can hide what they just did.") {
+                SelectRow("Keep for", choices.map { it to if (it == 0) "Always" else if (it == 365) "1 year" else "$it days" }, k.optInt("keep_days")) { d ->
+                    act.run(null, { api.write("PUT", "/audit/settings", "keep_days" to d) }) { r -> act.say(if (r.optInt("removed") > 0) "Saved. ${r.optInt("removed")} old entries deleted." else "Saved"); keep.reload(); page.reload() }
+                }
+            }
+        }
         Show(page) { rows ->
             Group(foot = "The last 200 entries.") {
                 if (rows.isEmpty()) Empty("Nothing yet.")

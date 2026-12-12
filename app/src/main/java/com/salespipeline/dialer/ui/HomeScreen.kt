@@ -1,5 +1,9 @@
 package com.salespipeline.dialer.ui
 
+import androidx.compose.runtime.*
+import java.util.Locale
+import java.time.format.DateTimeFormatter
+import java.time.LocalDateTime
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,8 +28,17 @@ import java.time.LocalTime
 class HomeActions(val check: () -> Unit, val calls: () -> Unit, val today: () -> Unit, val leads: (view: String?, stage: String?) -> Unit, val lead: (Long) -> Unit, val call: (Lead) -> Unit, val reports: () -> Unit, val import: () -> Unit)
 
 @Composable
-fun HomeScreen(user: User, meta: Meta, data: Loaded<Dashboard>, ready: Readiness, needsResult: Int, waiting: Int, act: HomeActions) = Page(
-    "Hi, ${user.name.substringBefore(' ')}", subtitle = LocalTime.now().hour.let { if (it < 12) "Good morning" else if (it < 17) "Good afternoon" else "Good evening" },
+fun HomeScreen(user: User, meta: Meta, data: Loaded<Dashboard>, ready: Readiness, needsResult: Int, waiting: Int, act: HomeActions) {
+    // The phone's own clock, checked again every minute so the greeting and date never go stale.
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000 - System.currentTimeMillis() % 60_000); now = LocalDateTime.now() } }
+    val hello = now.hour.let { if (it in 4..11) "Good morning" else if (it in 12..16) "Good afternoon" else "Good evening" }
+    HomeBody(user, meta, data, ready, needsResult, waiting, act, "$hello · ${now.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH))}")
+}
+
+@Composable
+private fun HomeBody(user: User, meta: Meta, data: Loaded<Dashboard>, ready: Readiness, needsResult: Int, waiting: Int, act: HomeActions, hello: String) = Page(
+    "Hi, ${user.name.substringBefore(' ')}", subtitle = hello,
     right = { TopIcon(R.drawable.ic_history, "Calls on this phone", act.calls); Logo(38.dp); Spacer(Modifier.width(10.dp)) },
 ) {
     if (ready !in setOf(Readiness.PHONE, Readiness.APP)) ready.words().let { (text, tone) -> Alert(text, if (ready == Readiness.NO_RECORDING) "Write the result after each call." else "Open the phone check", tone, act.check) }

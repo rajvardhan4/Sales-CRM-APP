@@ -109,6 +109,7 @@ fun LeadsScreen(m: LeadsModel, user: User, meta: Meta, onLead: (Long) -> Unit, o
     if (m.loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp)) else Spacer(Modifier.height(2.dp))
     LazyColumn(Modifier.fillMaxSize(), state = m.list, contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp + LocalBottomSpace.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         m.error?.let { item { Problem(it) { m.refresh() } } }
+        if (m.items.isEmpty() && m.loading) item { Skeleton(6) }
         if (m.items.isEmpty() && !m.loading && m.error == null) item { Empty(if (m.view == "due") "All caught up. Pick \"Never contacted\" to start fresh calls." else "No leads here.") }
         itemsIndexed(m.items, key = { _, l -> l.id }, contentType = { _, _ -> "lead" }) { i, l ->
             Column {

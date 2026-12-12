@@ -1,5 +1,13 @@
 package com.salespipeline.dialer.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.core.*
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -57,7 +65,27 @@ fun <T> Show(l: Loaded<T>, content: @Composable (T) -> Unit) {
     if (d != null) content(d) else if (l.loading) Wait()
 }
 
-@Composable fun Wait() = Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+/** While a page loads: grey shapes where the rows will be, gently pulsing. Light: no pictures, one shared animation. */
+@Composable fun Wait() = Skeleton(3)
+
+@Composable
+fun Skeleton(rows: Int = 4) {
+    val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(0.45f, 0.9f, infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "pulse")
+    val shade = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
+    Column(Modifier.fillMaxWidth().glass().graphicsLayer { alpha = pulse }.semantics { contentDescription = "Loading" }) {
+        repeat(rows) { i ->
+            if (i > 0) Line()
+            Row(Modifier.fillMaxWidth().padding(14.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(shade))
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.fillMaxWidth(if (i % 2 == 0) 0.62f else 0.5f).height(13.dp).clip(RoundedCornerShape(6.dp)).background(shade))
+                    Box(Modifier.fillMaxWidth(if (i % 2 == 0) 0.4f else 0.55f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(shade))
+                }
+                Box(Modifier.size(36.dp).clip(CircleShape).background(shade))
+            }
+        }
+    }
+}
 
 @Composable
 fun Problem(text: String, onRetry: (() -> Unit)? = null) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
