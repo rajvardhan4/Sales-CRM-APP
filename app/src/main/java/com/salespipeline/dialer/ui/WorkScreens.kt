@@ -108,7 +108,6 @@ private fun UploadSheet(api: CrmApi, onClose: () -> Unit, onDone: () -> Unit) {
 fun RecordingScreen(api: CrmApi, user: User, id: Long, onBack: () -> Unit, onLead: (Long) -> Unit) {
     val page = load("rec/$id") { api.recording(id) }
     val act = rememberAct()
-    var original by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
     LaunchedEffect(page.data) { if (page.data?.working == true) { delay(8_000); page.reload() } }
@@ -122,19 +121,19 @@ fun RecordingScreen(api: CrmApi, user: User, id: Long, onBack: () -> Unit, onLea
             if (r.audioGone) Banner("Audio deleted", "The CRM keeps the transcript and removes old audio by itself.", Tone.PLAIN) else Group { Audio(api, id, (r.seconds ?: 0) * 1000L) }
             if (r.error != null && r.status != "done") Banner("Please note", r.error, Tone.WARN)
             if (r.summary != null) Group("AI review") {
-                Fact("Summary", r.summary)
+                Fact("Summary", roman(r.summary))
                 r.interest?.let { Line(); Fact("Interest", "$it of 100") }
-                if (r.points.isNotEmpty()) { Line(); Fact("What the customer said", r.points.joinToString("\n") { "• $it" }) }
-                if (r.objections.isNotEmpty()) { Line(); Fact("Doubts", r.objections.joinToString("\n") { "• $it" }) }
-                if (r.nextStep != null) { Line(); Fact("Next step", r.nextStep) }
+                if (r.points.isNotEmpty()) { Line(); Fact("What the customer said", r.points.joinToString("\n") { "• ${roman(it)}" }) }
+                if (r.objections.isNotEmpty()) { Line(); Fact("Doubts", r.objections.joinToString("\n") { "• ${roman(it)}" }) }
+                if (r.nextStep != null) { Line(); Fact("Next step", roman(r.nextStep)) }
             }
             Group("Lead") {
                 if (r.leadId != null) Row2(r.leadName ?: "Open lead", r.phone?.let(PhoneNumbers::pretty), onClick = { onLead(r.leadId) }, start = { Avatar(r.leadName ?: "?", 38.dp) })
                 else Row2("No lead with this number", r.phone?.let(PhoneNumbers::pretty))
                 if (!r.logged) { Line(); Row2(if (r.leadId == null) "Choose the lead" else "Change the lead", onClick = { link = true }) }
             }
-            if (r.transcript != null) Group("Transcript", action = if (r.original != null) (if (original) "Show in English letters" else "Show original") else null, onAction = { original = !original }) {
-                Text((if (original) r.original ?: r.transcript else r.transcript).ifBlank { "No words were recognised." }, Modifier.padding(16.dp), fontSize = 15.sp, lineHeight = 23.sp)
+            if (r.transcript != null) Group("Transcript", foot = "In English letters (Hinglish).") {
+                Text(roman(r.transcript).ifBlank { "No words were recognised." }, Modifier.padding(16.dp), fontSize = 15.sp, lineHeight = 23.sp)
             }
             if (!r.working) SoftButton(if (r.status == "failed") "Try again" else "Run the AI review again", Modifier.fillMaxWidth(), enabled = !act.busy) { act.run("Started", { api.retryRecording(id) }) { page.reload() } }
         }
@@ -143,15 +142,29 @@ fun RecordingScreen(api: CrmApi, user: User, id: Long, onBack: () -> Unit, onLea
     if (delete) Confirm("Delete this recording?", "Audio and transcript are deleted from the CRM. This cannot be undone.", "Delete", { delete = false }) { act.run("Recording deleted", { api.write("DELETE", "/calls/recordings/$id") }) { onBack() } }
 }
 
+/** One recording on the lead page: when, how long, what the AI made of it, and play. */
+@Composable
+fun RecordingCard(api: CrmApi, r: Recording, onOpen: () -> Unit) = Column(Modifier.fillMaxWidth()) {
+    Row2(r.calledAt?.let { Times.show(it) } ?: "Recorded call", listOfNotNull(r.seconds?.let { clock(it * 1000L) }, r.by).joinToString(" · "), onClick = onOpen, start = { IconTile(R.drawable.ic_wave, Color(0xFFE64E7B)) }) {
+        recordingWords(r.status, r.verdict).let { (t, tone) -> Badge2(t, tone) }
+    }
+    r.summary?.let { Text(roman(it), Modifier.padding(start = 58.dp, end = 16.dp, bottom = 4.dp), fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (!r.audioGone) Audio(api, r.id, (r.seconds ?: 0) * 1000L, small = true)
+    Spacer(Modifier.height(6.dp))
+}
+
 /** Loads the audio when the user wants to hear it. The copy on the phone is deleted when the page closes. */
 @Composable
-private fun Audio(api: CrmApi, id: Long, ms: Long) {
+private fun Audio(api: CrmApi, id: Long, ms: Long, small: Boolean = false) {
     val context = LocalContext.current
     val act = rememberAct()
     val file = remember(id) { File(context.cacheDir, "listen-$id") }
     var ready by remember(id) { mutableStateOf(false) }
     DisposableEffect(id) { onDispose { file.delete() } }
     if (ready) { Player(Uri.fromFile(file).toString(), ms); Spacer(Modifier.height(8.dp)) }
+    else if (small) TextButton({ act.run(null, { api.audio(id, file) }) { ready = true } }, Modifier.padding(start = 46.dp), enabled = !act.busy) {
+        Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_play), null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (act.busy) "Loading…" else "Listen")
+    }
     else Row2(if (act.busy) "Loading the audio…" else "Listen to the call", "Audio is on the CRM", onClick = if (act.busy) null else ({ act.run(null, { api.audio(id, file) }) { ready = true } }), start = { IconTile(R.drawable.ic_wave, Color(0xFF6A5CFF)) })
 }
 

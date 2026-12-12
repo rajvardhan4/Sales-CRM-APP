@@ -80,7 +80,7 @@ fun AskScreen(m: AskModel, onLead: (Long) -> Unit) = Column(Modifier.fillMaxSize
         m.error?.let { Banner("No answer", it, Tone.BAD) }
         Spacer(Modifier.height(4.dp))
     }
-    Row(Modifier.padding(12.dp, 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp + LocalBottomSpace.current), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             m.text, { m.text = it }, Modifier.weight(1f), placeholder = { Text("Ask a question") }, maxLines = 4, shape = RoundedCornerShape(24.dp),
             colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),

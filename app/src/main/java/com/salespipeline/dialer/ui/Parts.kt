@@ -78,7 +78,7 @@ fun Page(title: String, onBack: (() -> Unit)? = null, subtitle: String? = null, 
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             content()
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(20.dp + LocalBottomSpace.current))
         }
     }
 }
@@ -99,9 +99,9 @@ fun ScoreRing(score: Int, label: String, size: Dp = 38.dp) {
     val c = when (label) { "hot" -> Color(0xFFE5495B); "warm" -> Color(0xFFF0A020); else -> MaterialTheme.colorScheme.outline }
     val track = MaterialTheme.colorScheme.surfaceVariant
     Box(Modifier.size(size).semantics { contentDescription = "Score $score, $label" }.drawBehind {
-        val w = 3.5.dp.toPx(); val s = Size(this.size.width - w, this.size.height - w); val o = Offset(w / 2, w / 2)
+        val w = 3.dp.toPx(); val s = Size(this.size.width - w, this.size.height - w); val o = Offset(w / 2, w / 2)
         drawArc(track, 0f, 360f, false, o, s, style = Stroke(w)); drawArc(c, -90f, 3.6f * score.coerceIn(0, 100), false, o, s, style = Stroke(w, cap = StrokeCap.Round))
-    }, contentAlignment = Alignment.Center) { Text("$score", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+    }, contentAlignment = Alignment.Center) { Text("$score", fontSize = if (size >= 40.dp) 13.sp else 12.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 @Composable
@@ -143,7 +143,7 @@ fun Group(title: String? = null, foot: String? = null, action: String? = null, o
         if (action != null) Text(action, Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onAction).padding(8.dp, 6.dp), fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
     }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface),
+        Modifier.fillMaxWidth().glass(),
         content = content,
     )
     if (foot != null) Text(foot, Modifier.padding(horizontal = 4.dp), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -68,6 +68,9 @@ fun LeadScreen(api: CrmApi, user: User, meta: Meta, id: Long, refresh: Any?, onB
                 l.email?.let { e -> if (any) Line(); Row2(e, "Email") { TopIcon(R.drawable.ic_copy, "Copy email") { copy(e) } }; any = true }
                 l.website?.let { w -> if (any) Line(); Row2(w, "Website", onClick = webAddress(w)?.let { u -> { open(Intent(Intent.ACTION_VIEW, Uri.parse(u))); Unit } }) }
             }
+            if (recordings.isNotEmpty()) Group("Call recordings", foot = if (recordings.size > 3) "The 3 newest. Tap one for the full transcript." else "Tap one for the full transcript.") {
+                recordings.take(3).forEachIndexed { i, r -> if (i > 0) Line(); RecordingCard(api, r) { onRecording(r.id) } }
+            }
             Group("Pipeline") {
                 Row2("Stage", meta.stage(l.stage), onClick = { sheet = Open.STAGE })
                 Line(); Row2("Next follow-up", l.followUp?.let { Times.show(it) } ?: "None", onClick = { sheet = Open.FOLLOW_UP })
@@ -75,15 +78,9 @@ fun LeadScreen(api: CrmApi, user: User, meta: Meta, id: Long, refresh: Any?, onB
                 Line(); Row2("Contacted so far", "${l.calls} calls, ${l.messages} messages")
             }
             if (d.answers.isNotEmpty()) Group("Form answers") { d.answers.forEachIndexed { i, (q, a) -> if (i > 0) Line(); Fact(q.replace('_', ' ').replaceFirstChar(Char::uppercase), a.replace('_', ' ')) } }
-            if (recordings.isNotEmpty()) Group("Recorded calls") {
-                recordings.forEachIndexed { i, r ->
-                    if (i > 0) Line()
-                    Row2(r.calledAt?.let { Times.show(it) } ?: "Recording", listOfNotNull(r.seconds?.let { clock(it * 1000L) }, r.by).joinToString(" · "), onClick = { onRecording(r.id) }) { recordingWords(r.status, r.verdict).let { (t, tone) -> Badge2(t, tone) } }
-                }
-            }
             Group("History") {
                 if (d.activities.isEmpty()) Empty("Nothing yet. Start with a call.")
-                d.activities.forEachIndexed { i, a -> if (i > 0) Line(); HistoryRow(a, meta) }
+                d.activities.forEachIndexed { i, a -> if (i > 0) Line(); HistoryRow(a, meta, onRecording) }
             }
             Group("Source") {
                 listOfNotNull(
@@ -125,7 +122,7 @@ fun recordingWords(status: String?, verdict: String?): Pair<String, Tone> = when
 
 @Composable
 private fun RowScope.Action(label: String, icon: Int, color: Color, on: Boolean, onClick: () -> Unit) = Column(
-    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).clickable(on, role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
+    Modifier.weight(1f).glass(RoundedCornerShape(16.dp)).clickable(on, role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     Icon(painterResource(icon), null, Modifier.size(24.dp), tint = if (on) color else MaterialTheme.colorScheme.outlineVariant)
@@ -145,7 +142,7 @@ fun Fact(title: String, text: String) = Column(Modifier.fillMaxWidth().padding(h
 }
 
 @Composable
-private fun HistoryRow(a: Activity, meta: Meta) {
+private fun HistoryRow(a: Activity, meta: Meta, onRecording: (Long) -> Unit) {
     val title = when (a.type) {
         "stage_change" -> "Stage: ${meta.stage(a.from)} → ${meta.stage(a.to)}"
         "assignment" -> "Given to ${meta.users.firstOrNull { "${it.first}" == a.to }?.second ?: "nobody"}"
@@ -161,8 +158,8 @@ private fun HistoryRow(a: Activity, meta: Meta) {
         "assignment" -> R.drawable.ic_person to Color(0xFF8D8CA0)
         else -> R.drawable.ic_note to Color(0xFFF0A020)
     }
-    Row2(title, listOfNotNull(a.by, if (a.via in setOf("claude", "online_ai", "local_ai")) "written by AI" else null, a.at?.let { Times.show(it) }).joinToString(" · "), start = { IconTile(icon, color, 30.dp) })
-    a.notes?.let { Text(it, Modifier.padding(start = 56.dp, end = 16.dp, bottom = 12.dp), fontSize = 14.sp, lineHeight = 20.sp) }
+    Row2(title, listOfNotNull(a.by, if (a.via in setOf("claude", "online_ai", "local_ai")) "written by AI" else null, a.at?.let { Times.show(it) }).joinToString(" · "), onClick = a.recordingId?.let { id -> { onRecording(id) } }, start = { IconTile(icon, color, 30.dp) })
+    a.notes?.let { Text(roman(it), Modifier.padding(start = 56.dp, end = 16.dp, bottom = 12.dp), fontSize = 14.sp, lineHeight = 20.sp) }
 }
 
 /** Only normal web pages can be opened, never other kinds of links a lead may have typed. */

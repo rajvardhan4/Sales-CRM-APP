@@ -1,5 +1,6 @@
 package com.salespipeline.dialer
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.salespipeline.dialer.net.ServerError
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
@@ -92,7 +93,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(style, style)
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (dark) 0xFF0C0C13.toInt() else 0xFFF4F4FA.toInt()))
             }
-            DialerTheme(dark) { Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) { Screen(theme) { theme = it; app.prefs.theme = it.name } } }
+            DialerTheme(dark) { Surface(Modifier.glow(dark), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) { Screen(theme) { theme = it; app.prefs.theme = it.name } } }
         }
     }
 
@@ -182,9 +183,9 @@ class MainActivity : ComponentActivity() {
         val home = if (s != null) load("home/${s.account}", Triple(resumes, done, tab == Tab.HOME)) { app.api.dashboard() } else null
         val tabs = Tab.entries.filter { it != Tab.ASK || s?.meta?.aiEnabled == true || user?.isAdmin == true }
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = Color.Transparent,
             bottomBar = {
-                if (s != null) NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                if (s != null) NavigationBar(Modifier.glass(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), solid = true), containerColor = Color.Transparent, tonalElevation = 0.dp) {
                     tabs.forEach { t ->
                         NavigationBarItem(t == tab, { tab = t; pages = emptyList() }, icon = {
                             val n = if (t == Tab.TODAY) home?.data?.due ?: 0 else if (t == Tab.SETTINGS) needs else 0
@@ -197,7 +198,7 @@ class MainActivity : ComponentActivity() {
                 }
             },
         ) { space ->
-            Crossfade(page to tab, Modifier.fillMaxSize().padding(bottom = space.calculateBottomPadding()).consumeWindowInsets(PaddingValues(bottom = space.calculateBottomPadding())), tween(140), label = "page") { (page, at) ->
+            CompositionLocalProvider(LocalBottomSpace provides space.calculateBottomPadding()) { Crossfade(page to tab, Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = space.calculateBottomPadding())), tween(140), label = "page") { (page, at) ->
                 // Coming back to a page shows the same place again.
                 places.SaveableStateProvider(page ?: at.name) {
                 val call = page?.takeIf { it.startsWith("call/") }?.substringAfter('/')?.toLongOrNull()?.let { id -> calls.firstOrNull { it.id == id } }
@@ -282,7 +283,7 @@ class MainActivity : ComponentActivity() {
                     }, onChanged = { changed(); show(Tab.HOME) })
                 }
                 }
-            }
+            } }
         }
 
         if (addLead && s != null) AddLeadSheet(app.api, s.meta, { addLead = false }, { addLead = false; go("import") }) { addLead = false; go("lead/$it") }

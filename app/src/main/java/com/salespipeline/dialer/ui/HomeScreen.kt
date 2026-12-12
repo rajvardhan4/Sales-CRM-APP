@@ -135,7 +135,7 @@ private fun Alert(title: String, text: String, tone: Tone, onClick: () -> Unit) 
 
 @Composable
 private fun Figure(n: Int, label: String, icon: Int, color: Color, modifier: Modifier, onClick: () -> Unit) = Column(
-    modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).clickable(role = Role.Button, onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+    modifier.glass().clickable(role = Role.Button, onClick = onClick).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) { IconTile(icon, color, 34.dp); Spacer(Modifier.weight(1f)); Text("$n", fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold) }
     Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -144,7 +144,7 @@ private fun Figure(n: Int, label: String, icon: Int, color: Color, modifier: Mod
 /** One lead in a list: who, why now, stage, score and a call button. */
 @Composable
 fun LeadRow(l: Lead, meta: Meta, onOpen: () -> Unit, onCall: (() -> Unit)?) = Row(
-    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).heightIn(min = 72.dp).padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).heightIn(min = 76.dp).padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Avatar(l.name)
     Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -163,8 +163,14 @@ fun LeadRow(l: Lead, meta: Meta, onOpen: () -> Unit, onCall: (() -> Unit)?) = Ro
         )
         StageChip(l.stage, meta.stage(l.stage))
     }
-    ScoreRing(l.score, l.scoreLabel)
-    if (onCall != null && l.phone != null) FilledIconButton(onCall, Modifier.padding(start = 4.dp).size(48.dp).padding(3.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = CallGreen, contentColor = Color.White)) {
-        Icon(painterResource(R.drawable.ic_call), "Call ${l.name}", Modifier.size(20.dp))
+    ScoreRing(l.score, l.scoreLabel, 40.dp)
+    if (onCall != null && l.phone != null) {
+        Spacer(Modifier.width(12.dp))
+        // A calm round button with room around it, apart from the score.
+        Box(
+            Modifier.size(46.dp).clip(CircleShape).background(CallGreen.copy(alpha = if (LocalDark.current) 0.22f else 0.13f)).clickable(role = Role.Button, onClickLabel = "Call ${l.name}", onClick = onCall),
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ic_call), "Call ${l.name}", Modifier.size(21.dp), tint = CallGreen) }
+        Spacer(Modifier.width(4.dp))
     }
 }

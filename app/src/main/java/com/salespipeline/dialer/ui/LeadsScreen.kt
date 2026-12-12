@@ -107,14 +107,14 @@ fun LeadsScreen(m: LeadsModel, user: User, meta: Meta, onLead: (Long) -> Unit, o
         }
     }
     if (m.loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp)) else Spacer(Modifier.height(2.dp))
-    LazyColumn(Modifier.fillMaxSize(), state = m.list, contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = m.list, contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp + LocalBottomSpace.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         m.error?.let { item { Problem(it) { m.refresh() } } }
         if (m.items.isEmpty() && !m.loading && m.error == null) item { Empty(if (m.view == "due") "All caught up. Pick \"Never contacted\" to start fresh calls." else "No leads here.") }
         itemsIndexed(m.items, key = { _, l -> l.id }, contentType = { _, _ -> "lead" }) { i, l ->
             Column {
                 if (m.view == "due" && l.dueGroup != null && (i == 0 || m.items[i - 1].dueGroup != l.dueGroup))
                     Text(dueTitle(l.dueGroup, if (l.dueGroup == "followup") m.dueTotal else m.total - m.dueTotal), Modifier.padding(4.dp, if (i == 0) 0.dp else 10.dp, 4.dp, 8.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Box(Modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)) { LeadRow(l, meta, { onLead(l.id) }, { onCall(l) }) }
+                Box(Modifier.glass(RoundedCornerShape(18.dp))) { LeadRow(l, meta, { onLead(l.id) }, { onCall(l) }) }
             }
         }
         if (m.items.size < m.total) item { LaunchedEffect(m.items.size) { m.more() }; Wait() }

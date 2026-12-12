@@ -1,5 +1,15 @@
 package com.salespipeline.dialer.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -51,3 +61,37 @@ fun stageColor(key: String) = when (key) {
 
 val ICON_COLORS = listOf(Color(0xFF6A5CFF), Color(0xFFF0823C), Color(0xFF17A35B), Color(0xFFE64E7B), Color(0xFF2B8CE6), Color(0xFFB058E0), Color(0xFF0FA3A0))
 fun colorFor(text: String) = ICON_COLORS[Math.floorMod(text.hashCode(), ICON_COLORS.size)]
+
+/** Height of the see-through tab bar: pages leave this much room at the end so nothing hides under it. */
+val LocalBottomSpace = staticCompositionLocalOf { 0.dp }
+
+/** Frosted glass: the soft colours of the background shine through, with a light edge on top. */
+@Composable
+fun Modifier.glass(shape: Shape = RoundedCornerShape(18.dp), solid: Boolean = false): Modifier {
+    val dark = LocalDark.current
+    return this.clip(shape)
+        .background(if (dark) Color(0xFF1C1C2A).copy(alpha = if (solid) 0.97f else 0.72f) else Color.White.copy(alpha = if (solid) 0.96f else 0.74f))
+        .border(1.dp, Brush.verticalGradient(if (dark) listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.03f)) else listOf(Color.White, Color.White.copy(alpha = 0.35f))), shape)
+}
+
+/** The app's background: calm, with two soft colour glows behind the glass. */
+fun Modifier.glow(dark: Boolean): Modifier = drawBehind {
+    drawRect(if (dark) Color(0xFF0C0C13) else Color(0xFFF1F0F9))
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF6A5CFF).copy(alpha = if (dark) 0.30f else 0.22f), Color.Transparent), Offset(size.width * 0.1f, size.height * 0.08f), size.width * 0.9f), size.width * 0.9f, Offset(size.width * 0.1f, size.height * 0.08f))
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFFF8A65).copy(alpha = if (dark) 0.16f else 0.16f), Color.Transparent), Offset(size.width * 0.95f, size.height * 0.62f), size.width * 0.8f), size.width * 0.8f, Offset(size.width * 0.95f, size.height * 0.62f))
+}
+
+private val toLatin by lazy { runCatching { android.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII") }.getOrNull() }
+
+/** Text in Roman letters only. Hindi or Urdu script is written in English letters (the CRM's own Hinglish version replaces it later). */
+private fun foreign(c: Char) = c.code in 0x0590..0x0DFF || c.code in 0xFB50..0xFEFF
+
+/** Urdu letters that the phone's converter does not know. */
+private val URDU = mapOf('ہ' to "h", 'ھ' to "h", 'ۃ' to "h", 'ں' to "n", 'ے' to "e", 'ۓ' to "e", 'ی' to "i", 'ي' to "i", 'ٹ' to "t", 'ڈ' to "d", 'ڑ' to "r", 'ک' to "k", 'گ' to "g", 'پ' to "p", 'چ' to "ch", 'ژ' to "zh", 'ۂ' to "h", 'ؤ' to "o", 'ئ' to "i", '۔' to ".", '،' to ",", '؟' to "?")
+
+fun roman(text: String): String {
+    if (text.none(::foreign)) return text
+    val pre = text.map { URDU[it] ?: it.toString() }.joinToString("")
+    val out = toLatin?.transliterate(pre) ?: pre
+    return out.filterNot(::foreign)
+}

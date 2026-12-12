@@ -32,7 +32,7 @@ fun DialerScreen(number: String, onNumber: (String) -> Unit, recorderLine: Strin
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
         if (onBack != null) IconButton(onBack, Modifier.align(Alignment.TopStart).padding(4.dp).size(48.dp)) { Icon(painterResource(R.drawable.ic_back), "Back", tint = MaterialTheme.colorScheme.primary) }
         val key = min(min(84.dp, (maxWidth - 72.dp) / 3), (maxHeight - 190.dp) / 5.4f)
-        Column(Modifier.widthIn(max = 360.dp).fillMaxHeight().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+        Column(Modifier.widthIn(max = 360.dp).fillMaxHeight().padding(bottom = 12.dp + LocalBottomSpace.current), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
             TextButton(onRecorder, Modifier.heightIn(min = 48.dp)) { Badge2(recorderLine, recorderTone) }
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
                 if (number.isEmpty()) Column(horizontalAlignment = Alignment.CenterHorizontally) {
