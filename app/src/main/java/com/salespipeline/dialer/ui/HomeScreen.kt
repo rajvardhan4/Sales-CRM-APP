@@ -36,14 +36,21 @@ fun HomeScreen(user: User, meta: Meta, data: Loaded<Dashboard>, ready: Readiness
     HomeBody(user, meta, data, ready, needsResult, waiting, act, "$hello · ${now.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH))}")
 }
 
+private class Note(val title: String, val text: String, val tone: Tone, val go: () -> Unit)
+
 @Composable
-private fun HomeBody(user: User, meta: Meta, data: Loaded<Dashboard>, ready: Readiness, needsResult: Int, waiting: Int, act: HomeActions, hello: String) = Page(
+private fun HomeBody(user: User, meta: Meta, data: Loaded<Dashboard>, ready: Readiness, needsResult: Int, waiting: Int, act: HomeActions, hello: String) {
+    // Messages that used to sit on top of Home now wait behind the bell.
+    val notes = buildList {
+        if (ready !in setOf(Readiness.PHONE, Readiness.APP)) ready.words().let { (text, tone) -> add(Note(text, if (ready == Readiness.NO_RECORDING) "Write the result after each call." else "Open the phone check", tone, act.check)) }
+        if (needsResult > 0) add(Note(if (needsResult == 1) "1 call needs you" else "$needsResult calls need you", "Tap to write the result", Tone.WARN, act.calls))
+        if (waiting > 0) add(Note(if (waiting == 1) "1 call is waiting to be sent" else "$waiting calls are waiting to be sent", "It is sent by itself as soon as there is internet", Tone.INFO, act.calls))
+    }
+    var bell by remember { mutableStateOf(false) }
+    Page(
     "Hi, ${user.name.substringBefore(' ')}", subtitle = hello,
-    right = { TopIcon(R.drawable.ic_history, "Calls on this phone", act.calls); Logo(38.dp); Spacer(Modifier.width(10.dp)) },
+    right = { Bell(notes.size) { bell = true }; TopIcon(R.drawable.ic_history, "Calls on this phone", act.calls); Logo(38.dp); Spacer(Modifier.width(10.dp)) },
 ) {
-    if (ready !in setOf(Readiness.PHONE, Readiness.APP)) ready.words().let { (text, tone) -> Alert(text, if (ready == Readiness.NO_RECORDING) "Write the result after each call." else "Open the phone check", tone, act.check) }
-    if (needsResult > 0) Alert(if (needsResult == 1) "1 call needs you" else "$needsResult calls need you", "Tap to write the result", Tone.WARN, act.calls)
-    if (waiting > 0) Alert(if (waiting == 1) "1 call is waiting to be sent" else "$waiting calls are waiting to be sent", "It is sent by itself as soon as there is internet", Tone.INFO, act.calls)
     Show(data) { d ->
         if (d.total == 0) {
             Group { Empty("No leads yet.") }
@@ -85,6 +92,11 @@ private fun HomeBody(user: User, meta: Meta, data: Loaded<Dashboard>, ready: Rea
             }
         }
         Spacer(Modifier.height(64.dp)) // the round dial button floats here
+    }
+    }
+    if (bell) Sheet("Notifications", onClose = { bell = false }) {
+        if (notes.isEmpty()) Empty("Nothing needs you right now.")
+        notes.forEach { n -> Alert(n.title, n.text, n.tone) { bell = false; n.go() } }
     }
 }
 
@@ -133,6 +145,11 @@ fun dueTitle(group: String?, n: Int) = (if (group == "followup") "Follow-up due"
 @Composable
 fun TeamLine(t: TeamRow) = Row2(t.name, "${t.calls} calls · ${t.messages} messages · ${t.talked} talked · ${t.interested} interested · ${t.meetings} meetings", start = { Avatar(t.name, 38.dp) }) {
     Text("${t.leads}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+private fun Bell(count: Int, onClick: () -> Unit) = IconButton(onClick, Modifier.size(48.dp)) {
+    BadgedBox({ if (count > 0) Badge { Text("$count") } }) { Icon(painterResource(R.drawable.ic_bell), if (count > 0) "Notifications, $count new" else "Notifications", tint = MaterialTheme.colorScheme.primary) }
 }
 
 @Composable

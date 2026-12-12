@@ -58,7 +58,7 @@ fun LeadScreen(api: CrmApi, user: User, meta: Meta, id: Long, refresh: Any?, onB
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Action("Call", R.drawable.ic_call, CallGreen, l.phone != null) { onCall(l) }
-                Action("WhatsApp", R.drawable.ic_chat, CallGreen, l.phone != null) { if (open(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${PhoneNumbers.digits(l.phone.orEmpty())}")))) sheet = Open.WHATSAPP }
+                Action("WhatsApp", R.drawable.ic_whatsapp, WhatsAppGreen, l.phone != null) { l.phone?.let { openWhatsApp(context, it) } }
                 Action("Email", R.drawable.ic_mail, Color(0xFF2B8CE6), l.email != null) { if (open(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", l.email, null)))) sheet = Open.EMAIL }
                 Action("Note", R.drawable.ic_note, Color(0xFFF0823C), true) { sheet = Open.NOTE }
             }
@@ -166,4 +166,17 @@ private fun HistoryRow(a: Activity, meta: Meta, onRecording: (Long) -> Unit) {
 private fun webAddress(text: String): String? {
     val u = Uri.parse(if (text.startsWith("http://", true) || text.startsWith("https://", true)) text else "https://$text")
     return if (u.scheme?.lowercase() in setOf("http", "https") && u.host?.contains('.') == true && u.userInfo == null) u.toString() else null
+}
+
+val WhatsAppGreen = Color(0xFF25D366)
+
+/** Opens the chat with this number in WhatsApp (or WhatsApp Business), else on the WhatsApp website. Indian 10-digit numbers get +91. */
+fun openWhatsApp(context: android.content.Context, phone: String) {
+    val d = PhoneNumbers.digits(phone).let { if (it.length == 11 && it.startsWith("0")) it.drop(1) else it }.let { if (it.length == 10) "91$it" else it }
+    val uri = Uri.parse("https://wa.me/$d")
+    for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b", null)) {
+        try { context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply { if (pkg != null) setPackage(pkg) }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
+        catch (_: android.content.ActivityNotFoundException) {}
+    }
+    android.widget.Toast.makeText(context, "WhatsApp is not on this phone", android.widget.Toast.LENGTH_LONG).show()
 }
